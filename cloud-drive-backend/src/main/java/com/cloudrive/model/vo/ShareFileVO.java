@@ -1,0 +1,15 @@
+package com.cloudrive.model.vo;
+
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+public class ShareFileVO {
+    private String shareCode;
+    private LocalDateTime expireTime;
+    private Boolean hasPassword;
+    private Long fileId;
+    private String filename;
+    private Long fileSize;
+} 
