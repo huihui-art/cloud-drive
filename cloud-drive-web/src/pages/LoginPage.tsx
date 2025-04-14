@@ -54,7 +54,7 @@ const LoginPage: React.FC = () => {
       const data = await response.json();
 
       if (data.code === 200 && data.data) {
-        localStorage.setItem('token', `Bearer ${data.data}`);
+        localStorage.setItem('token', `${data.data}`);
         navigate('/files');
       } else {
         setError(data.message || '登录失败');

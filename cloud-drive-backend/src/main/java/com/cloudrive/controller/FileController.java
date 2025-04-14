@@ -27,7 +27,6 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/file")
-@SaCheckLogin
 public class FileController {
 
     @Autowired
@@ -40,13 +39,10 @@ public class FileController {
     private UserRepository userRepository;
 
     @PostMapping("/upload")
+    @SaCheckLogin
     public Result<String> uploadFile(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "parentId", required = false) Long parentId) throws IOException {
-        
-        if (!StpUtil.isLogin()) {
-            return Result.error(401, "未登录或token无效");
-        }
 
         try {
             // 获取当前登录用户
@@ -89,6 +85,7 @@ public class FileController {
     }
 
     @GetMapping("/download")
+    @SaCheckLogin
     public ResponseEntity<byte[]> downloadFile(@RequestParam("path") String path) throws IOException {
         try {
             // 获取当前登录用户
@@ -121,6 +118,7 @@ public class FileController {
     }
 
     @GetMapping("/list")
+    @SaCheckLogin
     public Result<List<FileListVO>> listFiles(@RequestParam(value = "parentId", required = false) Long parentId) {
         // 获取当前登录用户
         User currentUser = getCurrentUser();
@@ -152,6 +150,45 @@ public class FileController {
         }).collect(Collectors.toList());
         
         return Result.success(fileListVOs);
+    }
+
+    @DeleteMapping("/delete")
+    @SaCheckLogin
+    public Result<Void> deleteFile(@RequestParam("fileId") Long fileId) throws IOException {
+        try {
+            // 获取当前登录用户
+            User currentUser = getCurrentUser();
+            
+            // 获取文件信息
+            FileInfo fileInfo = fileInfoRepository.findById(fileId)
+                    .orElseThrow(() -> new BusinessException("文件不存在"));
+            
+            // 验证文件权限
+            if (!fileInfo.getUser().getId().equals(currentUser.getId())) {
+                throw new BusinessException("无权删除此文件");
+            }
+            
+            // 如果是文件夹，检查是否为空
+            if (fileInfo.getIsFolder()) {
+                long childCount = fileInfoRepository.countByParentIdAndIsDeletedFalse(fileId);
+                if (childCount > 0) {
+                    throw new BusinessException("文件夹不为空，无法删除");
+                }
+            }
+            
+            // 从存储服务中删除实际文件
+            StorageService storageService = storageServiceFactory.getStorageService();
+            storageService.deleteFile(fileInfo.getPath());
+            
+            // 更新数据库中的文件状态为已删除
+            fileInfo.setIsDeleted(true);
+            fileInfo.setUpdatedAt(LocalDateTime.now());
+            fileInfoRepository.save(fileInfo);
+            
+            return Result.success();
+        } catch (Exception e) {
+            throw e;
+        }
     }
 
     private User getCurrentUser() {

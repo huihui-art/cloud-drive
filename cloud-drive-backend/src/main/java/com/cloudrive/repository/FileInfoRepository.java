@@ -12,4 +12,5 @@ public interface FileInfoRepository extends JpaRepository<FileInfo, Long> {
     List<FileInfo> findByUserIdAndParentIdIsNullAndIsDeletedFalse(Long userId);
     List<FileInfo> findByUserIdAndParentIdAndIsDeletedFalse(Long userId, Long parentId);
     Optional<FileInfo> findByPathAndUserId(String path, Long userId);
+    long countByParentIdAndIsDeletedFalse(Long parentId);
 } 

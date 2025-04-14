@@ -16,6 +16,11 @@ import {
   CircularProgress,
   Alert,
   TablePagination,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
 } from '@mui/material';
 import {
   CloudUpload as UploadIcon,
@@ -48,13 +53,22 @@ const FilesPage: React.FC = () => {
   const [uploading, setUploading] = useState(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [fileToDelete, setFileToDelete] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const fetchFiles = async () => {
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+
       const response = await fetch('/api/file/list', {
         headers: {
-          'Authorization': localStorage.getItem('token') || '',
+          'Authorization': token,
         },
       });
 
@@ -157,11 +171,16 @@ const FilesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (fileId: string) => {
-    if (!window.confirm('确定要删除这个文件吗？')) return;
+  const handleDeleteClick = (fileId: string) => {
+    setFileToDelete(fileId);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!fileToDelete) return;
 
     try {
-      const response = await fetch(`/api/file/delete/${fileId}`, {
+      const response = await fetch(`/api/file/delete?fileId=${fileToDelete}`, {
         method: 'DELETE',
         headers: {
           'Authorization': localStorage.getItem('token') || '',
@@ -176,18 +195,53 @@ const FilesPage: React.FC = () => {
 
       const data = await response.json();
       if (data.code === 200) {
+        setError('');
         await fetchFiles();
+        setSuccessMessage('文件删除成功');
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 3000);
       } else {
         setError(data.message || '删除失败');
       }
     } catch (err) {
       setError('网络错误，请稍后重试');
+    } finally {
+      setDeleteDialogOpen(false);
+      setFileToDelete(null);
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    navigate('/login');
+  const handleDeleteCancel = () => {
+    setDeleteDialogOpen(false);
+    setFileToDelete(null);
+  };
+
+  const handleLogout = async () => {
+    try {
+      const response = await fetch('/api/user/logout', {
+        method: 'POST',
+        headers: {
+          'Authorization': localStorage.getItem('token') || '',
+        },
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        localStorage.removeItem('token');
+        navigate('/login');
+      } else {
+        setError(data.message || '登出失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    }
   };
 
   const handleChangePage = (event: unknown, newPage: number) => {
@@ -259,6 +313,12 @@ const FilesPage: React.FC = () => {
         </Alert>
       )}
 
+      {successMessage && (
+        <Alert severity="success" sx={{ mb: 2 }}>
+          {successMessage}
+        </Alert>
+      )}
+
       <StyledTableContainer>
         <Table>
           <TableHead>
@@ -299,7 +359,7 @@ const FilesPage: React.FC = () => {
                       </IconButton>
                       <IconButton
                         color="error"
-                        onClick={() => handleDelete(file.id)}
+                        onClick={() => handleDeleteClick(file.id)}
                       >
                         <DeleteIcon />
                       </IconButton>
@@ -319,6 +379,28 @@ const FilesPage: React.FC = () => {
           onRowsPerPageChange={handleChangeRowsPerPage}
         />
       </StyledTableContainer>
+
+      <Dialog
+        open={deleteDialogOpen}
+        onClose={handleDeleteCancel}
+        aria-labelledby="delete-dialog-title"
+        aria-describedby="delete-dialog-description"
+      >
+        <DialogTitle id="delete-dialog-title">确认删除</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="delete-dialog-description">
+            确定要删除这个文件吗？此操作不可撤销。
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleDeleteCancel} color="primary">
+            取消
+          </Button>
+          <Button onClick={handleDeleteConfirm} color="error" autoFocus>
+            删除
+          </Button>
+        </DialogActions>
+      </Dialog>
     </StyledContainer>
   );
 };
