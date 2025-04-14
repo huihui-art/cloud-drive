@@ -32,4 +32,9 @@ public interface FileService {
      * 重命名文件
      */
     void renameFile(Long fileId, String newFilename);
+
+    /**
+     * 搜索文件
+     */
+    List<FileListVO> searchFiles(String keyword);
 } 

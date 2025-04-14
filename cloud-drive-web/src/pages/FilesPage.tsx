@@ -90,8 +90,7 @@ const FilesPage: React.FC = () => {
         return;
       }
 
-      const searchParam = searchQuery ? `?keyword=${encodeURIComponent(searchQuery)}` : '';
-      const response = await fetch(`/api/file/list${searchParam}`, {
+      const response = await fetch('/api/file/list', {
         headers: {
           'Authorization': token,
         },
@@ -355,8 +354,43 @@ const FilesPage: React.FC = () => {
     }
   };
 
-  const handleSearch = () => {
-    fetchFiles();
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      fetchFiles();
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const token = localStorage.getItem('token');
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
+      const response = await fetch(`/api/file/search?keyword=${encodeURIComponent(searchQuery)}`, {
+        headers: {
+          'Authorization': token,
+        },
+      });
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        setFiles(data.data || []);
+        setPage(0);
+      } else {
+        setError(data.message || '搜索失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSearchKeyPress = (event: React.KeyboardEvent) => {

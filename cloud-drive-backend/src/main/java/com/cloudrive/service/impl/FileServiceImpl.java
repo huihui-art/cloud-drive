@@ -178,6 +178,32 @@ public class FileServiceImpl implements FileService {
         fileInfoRepository.save(fileInfo);
     }
 
+
+    @Override
+    public List<FileListVO> searchFiles(String keyword) {
+        // 获取当前用户ID
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        // 搜索文件
+        List<FileInfo> fileInfos = fileInfoRepository.searchByFilename(userId, keyword);
+        
+        // 转换为VO
+        return fileInfos.stream().map(fileInfo -> {
+            FileListVO vo = new FileListVO();
+            vo.setId(fileInfo.getId());
+            vo.setFilename(fileInfo.getFilename());
+            vo.setOriginalFilename(fileInfo.getOriginalFilename());
+            vo.setPath(fileInfo.getPath());
+            vo.setFileSize(fileInfo.getFileSize());
+            vo.setFileType(fileInfo.getFileType());
+            vo.setParentId(fileInfo.getParentId());
+            vo.setIsFolder(fileInfo.getIsFolder());
+            vo.setCreatedAt(fileInfo.getCreatedAt());
+            vo.setUpdatedAt(fileInfo.getUpdatedAt());
+            return vo;
+        }).collect(Collectors.toList());
+    }
+
     private User getCurrentUser() {
         // 获取当前登录用户的ID
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());

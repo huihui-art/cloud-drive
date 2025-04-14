@@ -90,4 +90,14 @@ public class FileController {
         fileService.renameFile(fileId, newFilename);
         return Result.success();
     }
+
+    /**
+     * 搜索文件
+     */
+    @GetMapping("/search")
+    @SaCheckLogin
+    public Result<List<FileListVO>> searchFiles(@RequestParam String keyword) {
+        List<FileListVO> files = fileService.searchFiles(keyword);
+        return Result.success(files);
+    }
 } 
