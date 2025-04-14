@@ -1,0 +1,326 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Box,
+  Container,
+  Typography,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Paper,
+  IconButton,
+  CircularProgress,
+  Alert,
+  TablePagination,
+} from '@mui/material';
+import {
+  CloudUpload as UploadIcon,
+  Delete as DeleteIcon,
+  Download as DownloadIcon,
+  Logout as LogoutIcon,
+} from '@mui/icons-material';
+import { styled } from '@mui/material/styles';
+
+const StyledContainer = styled(Container)(({ theme }) => ({
+  paddingTop: theme.spacing(4),
+  paddingBottom: theme.spacing(4),
+}));
+
+const StyledHeader = styled(Box)(({ theme }) => ({
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: theme.spacing(4),
+}));
+
+const StyledTableContainer = styled(TableContainer)(({ theme }) => ({
+  marginTop: theme.spacing(2),
+}));
+
+const FilesPage: React.FC = () => {
+  const [files, setFiles] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const navigate = useNavigate();
+
+  const fetchFiles = async () => {
+    try {
+      const response = await fetch('/api/file/list', {
+        headers: {
+          'Authorization': localStorage.getItem('token') || '',
+        },
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        setFiles(data.data || []);
+      } else {
+        setError(data.message || '获取文件列表失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFiles();
+  }, [navigate]);
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setError('');
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await fetch('/api/file/upload', {
+        method: 'POST',
+        headers: {
+          'Authorization': localStorage.getItem('token') || '',
+        },
+        body: formData,
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        await fetchFiles();
+      } else {
+        setError(data.message || '上传失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDownload = async (fileId: string, fileName: string) => {
+    try {
+      const file = files.find(f => f.id === fileId);
+      if (!file) {
+        setError('文件不存在');
+        return;
+      }
+
+      const response = await fetch(`/api/file/download?path=${encodeURIComponent(file.path)}`, {
+        headers: {
+          'Authorization': localStorage.getItem('token') || '',
+        },
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error('下载失败');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      setError('下载失败，请稍后重试');
+    }
+  };
+
+  const handleDelete = async (fileId: string) => {
+    if (!window.confirm('确定要删除这个文件吗？')) return;
+
+    try {
+      const response = await fetch(`/api/file/delete/${fileId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': localStorage.getItem('token') || '',
+        },
+      });
+
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        await fetchFiles();
+      } else {
+        setError(data.message || '删除失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    navigate('/login');
+  };
+
+  const handleChangePage = (event: unknown, newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setPage(0);
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  };
+
+  const formatDate = (dateString: string): string => {
+    return new Date(dateString).toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  };
+
+  return (
+    <StyledContainer maxWidth="lg">
+      <StyledHeader>
+        <Typography variant="h4" component="h1">
+          文件管理
+        </Typography>
+        <Box>
+          <input
+            accept="*/*"
+            style={{ display: 'none' }}
+            id="upload-button"
+            type="file"
+            onChange={handleUpload}
+          />
+          <label htmlFor="upload-button">
+            <Button
+              variant="contained"
+              color="primary"
+              component="span"
+              startIcon={<UploadIcon />}
+              disabled={uploading}
+            >
+              {uploading ? <CircularProgress size={24} /> : '上传文件'}
+            </Button>
+          </label>
+          <Button
+            variant="outlined"
+            color="secondary"
+            startIcon={<LogoutIcon />}
+            onClick={handleLogout}
+            sx={{ ml: 2 }}
+          >
+            退出登录
+          </Button>
+        </Box>
+      </StyledHeader>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+
+      <StyledTableContainer>
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell>文件名</TableCell>
+              <TableCell align="right">大小</TableCell>
+              <TableCell align="right">上传时间</TableCell>
+              <TableCell align="right">操作</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center">
+                  <CircularProgress />
+                </TableCell>
+              </TableRow>
+            ) : files.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} align="center">
+                  暂无文件
+                </TableCell>
+              </TableRow>
+            ) : (
+              files
+                .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                .map((file) => (
+                  <TableRow key={file.id}>
+                    <TableCell>{file.filename}</TableCell>
+                    <TableCell align="right">{formatFileSize(file.fileSize)}</TableCell>
+                    <TableCell align="right">{formatDate(file.createdAt)}</TableCell>
+                    <TableCell align="right">
+                      <IconButton
+                        color="primary"
+                        onClick={() => handleDownload(file.id, file.filename)}
+                      >
+                        <DownloadIcon />
+                      </IconButton>
+                      <IconButton
+                        color="error"
+                        onClick={() => handleDelete(file.id)}
+                      >
+                        <DeleteIcon />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))
+            )}
+          </TableBody>
+        </Table>
+        <TablePagination
+          rowsPerPageOptions={[5, 10, 25]}
+          component="div"
+          count={files.length}
+          rowsPerPage={rowsPerPage}
+          page={page}
+          onPageChange={handleChangePage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+        />
+      </StyledTableContainer>
+    </StyledContainer>
+  );
+};
+
+export default FilesPage; 
