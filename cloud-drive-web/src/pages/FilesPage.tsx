@@ -22,6 +22,8 @@ import {
   DialogContentText,
   DialogActions,
   TextField,
+  Fab,
+  InputAdornment,
 } from '@mui/material';
 import {
   CloudUpload as UploadIcon,
@@ -29,6 +31,7 @@ import {
   Download as DownloadIcon,
   Logout as LogoutIcon,
   Edit as EditIcon,
+  Search as SearchIcon,
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 
@@ -61,6 +64,7 @@ const FilesPage: React.FC = () => {
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
   const [fileToRename, setFileToRename] = useState<{ id: string, filename: string } | null>(null);
   const [newFilename, setNewFilename] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
 
   const handleUnauthorized = () => {
@@ -86,7 +90,8 @@ const FilesPage: React.FC = () => {
         return;
       }
 
-      const response = await fetch('/api/file/list', {
+      const searchParam = searchQuery ? `?keyword=${encodeURIComponent(searchQuery)}` : '';
+      const response = await fetch(`/api/file/list${searchParam}`, {
         headers: {
           'Authorization': token,
         },
@@ -350,42 +355,21 @@ const FilesPage: React.FC = () => {
     }
   };
 
+  const handleSearch = () => {
+    fetchFiles();
+  };
+
+  const handleSearchKeyPress = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
   return (
-    <StyledContainer maxWidth="lg">
-      <StyledHeader>
-        <Typography variant="h4" component="h1">
-          文件管理
-        </Typography>
-        <Box>
-          <input
-            accept="*/*"
-            style={{ display: 'none' }}
-            id="upload-button"
-            type="file"
-            onChange={handleUpload}
-          />
-          <label htmlFor="upload-button">
-            <Button
-              variant="contained"
-              color="primary"
-              component="span"
-              startIcon={<UploadIcon />}
-              disabled={uploading}
-            >
-              {uploading ? <CircularProgress size={24} /> : '上传文件'}
-            </Button>
-          </label>
-          <Button
-            variant="outlined"
-            color="secondary"
-            startIcon={<LogoutIcon />}
-            onClick={handleLogout}
-            sx={{ ml: 2 }}
-          >
-            退出登录
-          </Button>
-        </Box>
-      </StyledHeader>
+    <Box sx={{ position: 'relative', minHeight: '100%' }}>
+      <Typography variant="h5" component="h2" gutterBottom>
+        文件列表
+      </Typography>
 
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -399,77 +383,128 @@ const FilesPage: React.FC = () => {
         </Alert>
       )}
 
-      <StyledTableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>文件名</TableCell>
-              <TableCell align="right">大小</TableCell>
-              <TableCell align="right">上传时间</TableCell>
-              <TableCell align="right">操作</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {loading ? (
+      <Paper sx={{ mb: 2, p: 2 }}>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <TextField
+            fullWidth
+            placeholder="搜索文件..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyPress={handleSearchKeyPress}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon />
+                </InputAdornment>
+              ),
+            }}
+          />
+          <Button
+            variant="contained"
+            onClick={handleSearch}
+            sx={{ minWidth: '120px' }}
+          >
+            搜索
+          </Button>
+        </Box>
+      </Paper>
+
+      <Paper>
+        <TableContainer>
+          <Table>
+            <TableHead>
               <TableRow>
-                <TableCell colSpan={4} align="center">
-                  <CircularProgress />
-                </TableCell>
+                <TableCell>文件名</TableCell>
+                <TableCell align="right">大小</TableCell>
+                <TableCell align="right">上传时间</TableCell>
+                <TableCell align="right">操作</TableCell>
               </TableRow>
-            ) : files.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4} align="center">
-                  暂无文件
-                </TableCell>
-              </TableRow>
-            ) : (
-              files
-                .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                .map((file) => (
-                  <TableRow key={file.id}>
-                    <TableCell>
-                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                        {file.filename}
+            </TableHead>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={4} align="center">
+                    <CircularProgress />
+                  </TableCell>
+                </TableRow>
+              ) : files.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} align="center">
+                    暂无文件
+                  </TableCell>
+                </TableRow>
+              ) : (
+                files
+                  .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+                  .map((file) => (
+                    <TableRow key={file.id}>
+                      <TableCell>
+                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                          {file.filename}
+                          <IconButton
+                            size="small"
+                            onClick={() => handleRenameClick(file.id, file.filename)}
+                            sx={{ ml: 1 }}
+                          >
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                        </Box>
+                      </TableCell>
+                      <TableCell align="right">{formatFileSize(file.fileSize)}</TableCell>
+                      <TableCell align="right">{formatDate(file.createdAt)}</TableCell>
+                      <TableCell align="right">
                         <IconButton
-                          size="small"
-                          onClick={() => handleRenameClick(file.id, file.filename)}
-                          sx={{ ml: 1 }}
+                          color="primary"
+                          onClick={() => handleDownload(file.id, file.filename)}
                         >
-                          <EditIcon fontSize="small" />
+                          <DownloadIcon />
                         </IconButton>
-                      </Box>
-                    </TableCell>
-                    <TableCell align="right">{formatFileSize(file.fileSize)}</TableCell>
-                    <TableCell align="right">{formatDate(file.createdAt)}</TableCell>
-                    <TableCell align="right">
-                      <IconButton
-                        color="primary"
-                        onClick={() => handleDownload(file.id, file.filename)}
-                      >
-                        <DownloadIcon />
-                      </IconButton>
-                      <IconButton
-                        color="error"
-                        onClick={() => handleDeleteClick(file.id)}
-                      >
-                        <DeleteIcon />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))
-            )}
-          </TableBody>
-        </Table>
-        <TablePagination
-          rowsPerPageOptions={[5, 10, 25]}
-          component="div"
-          count={files.length}
-          rowsPerPage={rowsPerPage}
-          page={page}
-          onPageChange={handleChangePage}
-          onRowsPerPageChange={handleChangeRowsPerPage}
-        />
-      </StyledTableContainer>
+                        <IconButton
+                          color="error"
+                          onClick={() => handleDeleteClick(file.id)}
+                        >
+                          <DeleteIcon />
+                        </IconButton>
+                      </TableCell>
+                    </TableRow>
+                  ))
+              )}
+            </TableBody>
+          </Table>
+          <TablePagination
+            rowsPerPageOptions={[5, 10, 25]}
+            component="div"
+            count={files.length}
+            rowsPerPage={rowsPerPage}
+            page={page}
+            onPageChange={handleChangePage}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+          />
+        </TableContainer>
+      </Paper>
+
+      <input
+        accept="*/*"
+        style={{ display: 'none' }}
+        id="upload-button"
+        type="file"
+        onChange={handleUpload}
+      />
+      <label htmlFor="upload-button">
+        <Fab
+          color="primary"
+          component="span"
+          aria-label="upload"
+          sx={{
+            position: 'fixed',
+            bottom: 24,
+            right: 24,
+          }}
+          disabled={uploading}
+        >
+          {uploading ? <CircularProgress size={24} /> : <UploadIcon />}
+        </Fab>
+      </label>
 
       <Dialog
         open={deleteDialogOpen}
@@ -527,7 +562,7 @@ const FilesPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
-    </StyledContainer>
+    </Box>
   );
 };
 
