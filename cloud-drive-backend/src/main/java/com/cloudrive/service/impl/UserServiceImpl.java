@@ -1,7 +1,7 @@
 package com.cloudrive.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.cloudrive.exception.BusinessException;
+import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.LoginVO;
 import com.cloudrive.model.vo.RegisterVO;
