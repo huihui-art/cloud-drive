@@ -32,6 +32,9 @@ public class ShareRecord {
     @Column(name = "expire_time", nullable = false)
     private LocalDateTime expireTime;
 
+    @Column(name = "create_time", nullable = false)
+    private LocalDateTime createTime;
+
     @Column(name = "is_expired", nullable = false)
     private Boolean isExpired = false;
 

@@ -16,6 +16,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+/**
+ * 文件管理
+ */
 @RestController
 @RequestMapping("/api/file")
 public class FileController {
@@ -23,6 +26,9 @@ public class FileController {
     @Autowired
     private FileService fileService;
 
+    /**
+     * 上传文件
+     */
     @PostMapping("/upload")
     @SaCheckLogin
     public Result<String> uploadFile(
@@ -32,6 +38,9 @@ public class FileController {
         return Result.success(filePath);
     }
 
+    /**
+     * 下载文件
+     */
     @GetMapping("/download")
     @SaCheckLogin
     public ResponseEntity<byte[]> downloadFile(@RequestParam("path") String path) throws IOException {
@@ -50,6 +59,9 @@ public class FileController {
                 .body(content);
     }
 
+    /**
+     * 列出文件
+     */
     @GetMapping("/list")
     @SaCheckLogin
     public Result<List<FileListVO>> listFiles(@RequestParam(value = "parentId", required = false) Long parentId) {
@@ -57,6 +69,9 @@ public class FileController {
         return Result.success(fileListVOs);
     }
 
+    /**
+     * 删除文件
+     */
     @DeleteMapping("/delete")
     @SaCheckLogin
     public Result<Void> deleteFile(@RequestParam("fileId") Long fileId) throws IOException {
@@ -64,6 +79,9 @@ public class FileController {
         return Result.success();
     }
 
+    /**
+     * 重命名文件
+     */
     @PutMapping("/rename")
     @SaCheckLogin
     public Result<Void> renameFile(

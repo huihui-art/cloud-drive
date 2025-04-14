@@ -20,7 +20,9 @@ import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class ShareServiceImpl implements ShareService {
@@ -66,6 +68,7 @@ public class ShareServiceImpl implements ShareService {
         shareRecord.setExpireTime(expireTime);
         shareRecord.setIsExpired(false);
         shareRecord.setVisitCount(0);
+        shareRecord.setCreateTime(LocalDateTime.now());
         
         shareRecord = shareRecordRepository.save(shareRecord);
         
@@ -130,7 +133,67 @@ public class ShareServiceImpl implements ShareService {
     @Override
     @Transactional
     public void markExpiredShares() {
-        shareRecordRepository.markExpiredRecords(LocalDateTime.now());
+        // 获取所有过期的分享记录
+        List<ShareRecord> expiredShares = shareRecordRepository.findByExpireTimeBeforeAndIsExpiredFalse(LocalDateTime.now());
+        
+        // 标记为过期
+        for (ShareRecord share : expiredShares) {
+            share.setIsExpired(true);
+        }
+        
+        // 批量保存
+        shareRecordRepository.saveAll(expiredShares);
+    }
+
+    @Override
+    public List<ShareFileVO> getSharedFiles() {
+        // 获取当前用户ID
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        // 获取用户的所有分享记录
+        List<ShareRecord> shareRecords = shareRecordRepository.findByUserIdOrderByCreateTimeDesc(userId);
+        
+        // 转换为VO对象
+        return shareRecords.stream().map(share -> {
+            ShareFileVO vo = new ShareFileVO();
+            FileInfo file = share.getFile();
+            
+            vo.setShareCode(share.getShareCode());
+            vo.setExpireTime(share.getExpireTime());
+            vo.setHasPassword(share.getPassword() != null && !share.getPassword().isEmpty());
+            vo.setFileId(file.getId());
+            vo.setFilename(file.getFilename());
+            vo.setFileSize(file.getFileSize());
+            vo.setCreateTime(share.getCreateTime());
+            vo.setVisitCount(share.getVisitCount());
+            vo.setIsExpired(share.getIsExpired());
+            
+            return vo;
+        }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public void cancelShare(String shareCode) {
+        // 获取当前用户ID
+        Long userId = StpUtil.getLoginIdAsLong();
+        
+        // 获取分享记录
+        ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
+                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+        
+        // 验证权限
+        if (!shareRecord.getUser().getId().equals(userId)) {
+            throw new BusinessException("无权取消此分享");
+        }
+        
+        // 从延时队列中移除
+        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(SHARE_QUEUE);
+        RDelayedQueue<Long> delayedQueue = redissonClient.getDelayedQueue(blockingQueue);
+        delayedQueue.remove(shareRecord.getId());
+        
+        // 删除分享记录
+        shareRecordRepository.delete(shareRecord);
     }
 
     private String generateShareCode() {

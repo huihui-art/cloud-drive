@@ -5,6 +5,7 @@ import com.cloudrive.model.entity.ShareRecord;
 import com.cloudrive.model.vo.ShareFileVO;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface ShareService {
     /**
@@ -26,4 +27,15 @@ public interface ShareService {
      * 标记过期的分享记录
      */
     void markExpiredShares();
+
+    /**
+     * 获取当前用户的所有分享文件列表
+     */
+    List<ShareFileVO> getSharedFiles();
+
+    /**
+     * 取消分享
+     * @param shareCode 分享码
+     */
+    void cancelShare(String shareCode);
 } 

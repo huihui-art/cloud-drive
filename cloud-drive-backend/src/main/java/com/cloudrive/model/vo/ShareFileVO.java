@@ -12,4 +12,7 @@ public class ShareFileVO {
     private Long fileId;
     private String filename;
     private Long fileSize;
+    private LocalDateTime createTime;
+    private Integer visitCount;
+    private Boolean isExpired;
 } 
