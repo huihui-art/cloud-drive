@@ -191,6 +191,40 @@ public class FileController {
         }
     }
 
+    @PutMapping("/rename")
+    @SaCheckLogin
+    public Result<Void> renameFile(
+            @RequestParam("fileId") Long fileId,
+            @RequestParam("newFilename") String newFilename) {
+        try {
+            // 获取当前登录用户
+            User currentUser = getCurrentUser();
+            
+            // 获取文件信息
+            FileInfo fileInfo = fileInfoRepository.findById(fileId)
+                    .orElseThrow(() -> new BusinessException("文件不存在"));
+            
+            // 验证文件权限
+            if (!fileInfo.getUser().getId().equals(currentUser.getId())) {
+                throw new BusinessException("无权重命名此文件");
+            }
+            
+            // 验证新文件名
+            if (newFilename == null || newFilename.trim().isEmpty()) {
+                throw new BusinessException("新文件名不能为空");
+            }
+            
+            // 更新文件名
+            fileInfo.setFilename(newFilename);
+            fileInfo.setUpdatedAt(LocalDateTime.now());
+            fileInfoRepository.save(fileInfo);
+            
+            return Result.success();
+        } catch (Exception e) {
+            throw e;
+        }
+    }
+
     private User getCurrentUser() {
         // 获取当前登录用户的ID
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());

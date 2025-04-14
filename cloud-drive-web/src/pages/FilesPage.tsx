@@ -21,12 +21,14 @@ import {
   DialogContent,
   DialogContentText,
   DialogActions,
+  TextField,
 } from '@mui/material';
 import {
   CloudUpload as UploadIcon,
   Delete as DeleteIcon,
   Download as DownloadIcon,
   Logout as LogoutIcon,
+  Edit as EditIcon,
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 
@@ -56,13 +58,31 @@ const FilesPage: React.FC = () => {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [fileToRename, setFileToRename] = useState<{ id: string, filename: string } | null>(null);
+  const [newFilename, setNewFilename] = useState('');
   const navigate = useNavigate();
+
+  const handleUnauthorized = () => {
+    localStorage.removeItem('token');
+    navigate('/login');
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+    fetchFiles();
+  }, []);
 
   const fetchFiles = async () => {
     try {
+      setLoading(true);
       const token = localStorage.getItem('token');
       if (!token) {
-        navigate('/login');
+        handleUnauthorized();
         return;
       }
 
@@ -73,14 +93,15 @@ const FilesPage: React.FC = () => {
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        handleUnauthorized();
         return;
       }
 
       const data = await response.json();
       if (data.code === 200) {
         setFiles(data.data || []);
+      } else if (data.code === 401 || data.code === 403) {
+        handleUnauthorized();
       } else {
         setError(data.message || '获取文件列表失败');
       }
@@ -90,10 +111,6 @@ const FilesPage: React.FC = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchFiles();
-  }, [navigate]);
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -180,16 +197,21 @@ const FilesPage: React.FC = () => {
     if (!fileToDelete) return;
 
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
       const response = await fetch(`/api/file/delete?fileId=${fileToDelete}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': localStorage.getItem('token') || '',
+          'Authorization': token,
         },
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        handleUnauthorized();
         return;
       }
 
@@ -219,23 +241,27 @@ const FilesPage: React.FC = () => {
 
   const handleLogout = async () => {
     try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
       const response = await fetch('/api/user/logout', {
         method: 'POST',
         headers: {
-          'Authorization': localStorage.getItem('token') || '',
+          'Authorization': token,
         },
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        handleUnauthorized();
         return;
       }
 
       const data = await response.json();
       if (data.code === 200) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        handleUnauthorized();
       } else {
         setError(data.message || '登出失败');
       }
@@ -268,6 +294,60 @@ const FilesPage: React.FC = () => {
       minute: '2-digit',
       second: '2-digit'
     });
+  };
+
+  const handleRenameClick = (fileId: string, filename: string) => {
+    setFileToRename({ id: fileId, filename });
+    setNewFilename(filename);
+    setRenameDialogOpen(true);
+  };
+
+  const handleRenameCancel = () => {
+    setRenameDialogOpen(false);
+    setFileToRename(null);
+    setNewFilename('');
+  };
+
+  const handleRenameConfirm = async () => {
+    if (!fileToRename || !newFilename.trim()) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
+      const response = await fetch(`/api/file/rename?fileId=${fileToRename.id}&newFilename=${encodeURIComponent(newFilename)}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': token,
+        },
+      });
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        setError('');
+        await fetchFiles();
+        setSuccessMessage('文件重命名成功');
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 3000);
+      } else {
+        setError(data.message || '重命名失败');
+      }
+    } catch (err) {
+      setError('网络错误，请稍后重试');
+    } finally {
+      setRenameDialogOpen(false);
+      setFileToRename(null);
+      setNewFilename('');
+    }
   };
 
   return (
@@ -347,7 +427,18 @@ const FilesPage: React.FC = () => {
                 .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                 .map((file) => (
                   <TableRow key={file.id}>
-                    <TableCell>{file.filename}</TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        {file.filename}
+                        <IconButton
+                          size="small"
+                          onClick={() => handleRenameClick(file.id, file.filename)}
+                          sx={{ ml: 1 }}
+                        >
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    </TableCell>
                     <TableCell align="right">{formatFileSize(file.fileSize)}</TableCell>
                     <TableCell align="right">{formatDate(file.createdAt)}</TableCell>
                     <TableCell align="right">
@@ -398,6 +489,41 @@ const FilesPage: React.FC = () => {
           </Button>
           <Button onClick={handleDeleteConfirm} color="error" autoFocus>
             删除
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={renameDialogOpen}
+        onClose={handleRenameCancel}
+        aria-labelledby="rename-dialog-title"
+        aria-describedby="rename-dialog-description"
+      >
+        <DialogTitle id="rename-dialog-title">重命名文件</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="rename-dialog-description" sx={{ mb: 2 }}>
+            请输入新的文件名
+          </DialogContentText>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="文件名"
+            type="text"
+            fullWidth
+            value={newFilename}
+            onChange={(e) => setNewFilename(e.target.value)}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleRenameCancel} color="primary">
+            取消
+          </Button>
+          <Button 
+            onClick={handleRenameConfirm} 
+            color="primary" 
+            disabled={!newFilename.trim() || newFilename === fileToRename?.filename}
+          >
+            确认
           </Button>
         </DialogActions>
       </Dialog>
