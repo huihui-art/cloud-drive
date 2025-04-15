@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Box,
-  Container,
   Typography,
   Button,
   Table,
@@ -24,37 +23,30 @@ import {
   TextField,
   Fab,
   InputAdornment,
-} from '@mui/material';
+  FormControlLabel,
+  Switch,
+} from "@mui/material";
 import {
   CloudUpload as UploadIcon,
   Delete as DeleteIcon,
   Download as DownloadIcon,
-  Logout as LogoutIcon,
   Edit as EditIcon,
   Search as SearchIcon,
-} from '@mui/icons-material';
-import { styled } from '@mui/material/styles';
+  Share as ShareIcon,
+} from "@mui/icons-material";
 
-const StyledContainer = styled(Container)(({ theme }) => ({
-  paddingTop: theme.spacing(4),
-  paddingBottom: theme.spacing(4),
-}));
-
-const StyledHeader = styled(Box)(({ theme }) => ({
-  display: 'flex',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginBottom: theme.spacing(4),
-}));
-
-const StyledTableContainer = styled(TableContainer)(({ theme }) => ({
-  marginTop: theme.spacing(2),
-}));
+interface FileInfo {
+  id: string;
+  filename: string;
+  fileSize: number;
+  createdAt: string;
+  path: string;
+}
 
 const FilesPage: React.FC = () => {
-  const [files, setFiles] = useState<any[]>([]);
+  const [files, setFiles] = useState<FileInfo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -62,18 +54,27 @@ const FilesPage: React.FC = () => {
   const [fileToDelete, setFileToDelete] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
-  const [fileToRename, setFileToRename] = useState<{ id: string, filename: string } | null>(null);
-  const [newFilename, setNewFilename] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [fileToRename, setFileToRename] = useState<{
+    id: string;
+    filename: string;
+  } | null>(null);
+  const [newFilename, setNewFilename] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [fileToShare, setFileToShare] = useState<string | null>(null);
+  const [expireTime, setExpireTime] = useState<string>("");
+  const [sharePassword, setSharePassword] = useState<string>("");
+  const [usePassword, setUsePassword] = useState(false);
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
   const navigate = useNavigate();
 
   const handleUnauthorized = () => {
-    localStorage.removeItem('token');
-    navigate('/login');
+    localStorage.removeItem("token");
+    navigate("/login");
   };
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem("token");
     if (!token) {
       handleUnauthorized();
       return;
@@ -84,15 +85,15 @@ const FilesPage: React.FC = () => {
   const fetchFiles = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
         handleUnauthorized();
         return;
       }
 
-      const response = await fetch('/api/file/list', {
+      const response = await fetch("/api/file/list", {
         headers: {
-          'Authorization': token,
+          Authorization: token,
         },
       });
 
@@ -107,10 +108,10 @@ const FilesPage: React.FC = () => {
       } else if (data.code === 401 || data.code === 403) {
         handleUnauthorized();
       } else {
-        setError(data.message || '获取文件列表失败');
+        setError(data.message || "获取文件列表失败");
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError("网络错误，请稍后重试");
     } finally {
       setLoading(false);
     }
@@ -121,23 +122,23 @@ const FilesPage: React.FC = () => {
     if (!file) return;
 
     setUploading(true);
-    setError('');
+    setError("");
 
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append("file", file);
 
     try {
-      const response = await fetch('/api/file/upload', {
-        method: 'POST',
+      const response = await fetch("/api/file/upload", {
+        method: "POST",
         headers: {
-          'Authorization': localStorage.getItem('token') || '',
+          Authorization: localStorage.getItem("token") || "",
         },
         body: formData,
       });
 
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        localStorage.removeItem("token");
+        navigate("/login");
         return;
       }
 
@@ -145,10 +146,10 @@ const FilesPage: React.FC = () => {
       if (data.code === 200) {
         await fetchFiles();
       } else {
-        setError(data.message || '上传失败');
+        setError(data.message || "上传失败");
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError("网络错误，请稍后重试");
     } finally {
       setUploading(false);
     }
@@ -156,31 +157,34 @@ const FilesPage: React.FC = () => {
 
   const handleDownload = async (fileId: string, fileName: string) => {
     try {
-      const file = files.find(f => f.id === fileId);
+      const file = files.find((f) => f.id === fileId);
       if (!file) {
-        setError('文件不存在');
+        setError("文件不存在");
         return;
       }
 
-      const response = await fetch(`/api/file/download?path=${encodeURIComponent(file.path)}`, {
-        headers: {
-          'Authorization': localStorage.getItem('token') || '',
-        },
-      });
+      const response = await fetch(
+        `/api/file/download?path=${encodeURIComponent(file.path)}`,
+        {
+          headers: {
+            Authorization: localStorage.getItem("token") || "",
+          },
+        }
+      );
 
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
+        localStorage.removeItem("token");
+        navigate("/login");
         return;
       }
 
       if (!response.ok) {
-        throw new Error('下载失败');
+        throw new Error("下载失败");
       }
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = fileName;
       document.body.appendChild(a);
@@ -188,7 +192,7 @@ const FilesPage: React.FC = () => {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setError('下载失败，请稍后重试');
+      setError("下载失败，请稍后重试");
     }
   };
 
@@ -201,16 +205,16 @@ const FilesPage: React.FC = () => {
     if (!fileToDelete) return;
 
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
         handleUnauthorized();
         return;
       }
 
       const response = await fetch(`/api/file/delete?fileId=${fileToDelete}`, {
-        method: 'DELETE',
+        method: "DELETE",
         headers: {
-          'Authorization': token,
+          Authorization: token,
         },
       });
 
@@ -221,17 +225,17 @@ const FilesPage: React.FC = () => {
 
       const data = await response.json();
       if (data.code === 200) {
-        setError('');
+        setError("");
         await fetchFiles();
-        setSuccessMessage('文件删除成功');
+        setSuccessMessage("文件删除成功");
         setTimeout(() => {
           setSuccessMessage(null);
         }, 3000);
       } else {
-        setError(data.message || '删除失败');
+        setError(data.message || "删除失败");
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError("网络错误，请稍后重试");
     } finally {
       setDeleteDialogOpen(false);
       setFileToDelete(null);
@@ -243,60 +247,32 @@ const FilesPage: React.FC = () => {
     setFileToDelete(null);
   };
 
-  const handleLogout = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        handleUnauthorized();
-        return;
-      }
-
-      const response = await fetch('/api/user/logout', {
-        method: 'POST',
-        headers: {
-          'Authorization': token,
-        },
-      });
-
-      if (response.status === 401) {
-        handleUnauthorized();
-        return;
-      }
-
-      const data = await response.json();
-      if (data.code === 200) {
-        handleUnauthorized();
-      } else {
-        setError(data.message || '登出失败');
-      }
-    } catch (err) {
-      setError('网络错误，请稍后重试');
-    }
-  };
 
   const handleChangePage = (event: unknown, newPage: number) => {
     setPage(newPage);
   };
 
-  const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChangeRowsPerPage = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
     setRowsPerPage(parseInt(event.target.value, 10));
     setPage(0);
   };
 
   const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
   };
 
   const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
+    return new Date(dateString).toLocaleString("zh-CN", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
     });
   };
 
@@ -309,25 +285,30 @@ const FilesPage: React.FC = () => {
   const handleRenameCancel = () => {
     setRenameDialogOpen(false);
     setFileToRename(null);
-    setNewFilename('');
+    setNewFilename("");
   };
 
   const handleRenameConfirm = async () => {
     if (!fileToRename || !newFilename.trim()) return;
 
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
         handleUnauthorized();
         return;
       }
 
-      const response = await fetch(`/api/file/rename?fileId=${fileToRename.id}&newFilename=${encodeURIComponent(newFilename)}`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': token,
-        },
-      });
+      const response = await fetch(
+        `/api/file/rename?fileId=${
+          fileToRename.id
+        }&newFilename=${encodeURIComponent(newFilename)}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
 
       if (response.status === 401) {
         handleUnauthorized();
@@ -336,21 +317,21 @@ const FilesPage: React.FC = () => {
 
       const data = await response.json();
       if (data.code === 200) {
-        setError('');
+        setError("");
         await fetchFiles();
-        setSuccessMessage('文件重命名成功');
+        setSuccessMessage("文件重命名成功");
         setTimeout(() => {
           setSuccessMessage(null);
         }, 3000);
       } else {
-        setError(data.message || '重命名失败');
+        setError(data.message || "重命名失败");
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError("网络错误，请稍后重试");
     } finally {
       setRenameDialogOpen(false);
       setFileToRename(null);
-      setNewFilename('');
+      setNewFilename("");
     }
   };
 
@@ -362,17 +343,20 @@ const FilesPage: React.FC = () => {
 
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
         handleUnauthorized();
         return;
       }
 
-      const response = await fetch(`/api/file/search?keyword=${encodeURIComponent(searchQuery)}`, {
-        headers: {
-          'Authorization': token,
-        },
-      });
+      const response = await fetch(
+        `/api/file/search?keyword=${encodeURIComponent(searchQuery)}`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        }
+      );
 
       if (response.status === 401) {
         handleUnauthorized();
@@ -384,23 +368,121 @@ const FilesPage: React.FC = () => {
         setFiles(data.data || []);
         setPage(0);
       } else {
-        setError(data.message || '搜索失败');
+        setError(data.message || "搜索失败");
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError("网络错误，请稍后重试");
     } finally {
       setLoading(false);
     }
   };
 
   const handleSearchKeyPress = (event: React.KeyboardEvent) => {
-    if (event.key === 'Enter') {
+    if (event.key === "Enter") {
       handleSearch();
     }
   };
 
+  const generateRandomPassword = () => {
+    const chars =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let password = "";
+    for (let i = 0; i < 6; i++) {
+      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return password;
+  };
+
+  const handleShareClick = (fileId: string) => {
+    setFileToShare(fileId);
+    const defaultExpireTime = new Date();
+    defaultExpireTime.setDate(defaultExpireTime.getDate() + 7);
+    setExpireTime(defaultExpireTime.toISOString().slice(0, 16));
+    setSharePassword(generateRandomPassword());
+    setUsePassword(true);
+    setShowPasswordInput(false);
+    setShareDialogOpen(true);
+  };
+
+  const handleShareCancel = () => {
+    setShareDialogOpen(false);
+    setFileToShare(null);
+    setExpireTime("");
+    setSharePassword("");
+    setUsePassword(false);
+    setShowPasswordInput(false);
+  };
+
+  const isValidPassword = (password: string) => {
+    return /^[A-Za-z0-9]{6}$/.test(password);
+  };
+
+  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    if (value.length <= 6 && /^[A-Za-z0-9]*$/.test(value)) {
+      setSharePassword(value);
+    }
+  };
+
+  const handleShareConfirm = async () => {
+    if (
+      !fileToShare ||
+      !expireTime ||
+      (usePassword && !isValidPassword(sharePassword))
+    )
+      return;
+
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        handleUnauthorized();
+        return;
+      }
+
+      let url = `/api/share/create?fileId=${fileToShare}&expireTime=${encodeURIComponent(
+        expireTime
+      )}`;
+      if (usePassword) {
+        url += `&password=${encodeURIComponent(sharePassword)}`;
+      }
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: token,
+        },
+      });
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await response.json();
+      if (data.code === 200) {
+        setSuccessMessage(
+          `文件分享成功${usePassword ? "，密码：" + sharePassword : ""}`
+        );
+        setTimeout(() => {
+          setSuccessMessage(null);
+        }, 5000);
+      } else {
+        setError(data.message || "分享失败");
+      }
+    } catch (err) {
+      setError("网络错误，请稍后重试");
+    } finally {
+      setShareDialogOpen(false);
+      setFileToShare(null);
+      setExpireTime("");
+      setSharePassword("");
+      setUsePassword(false);
+      setShowPasswordInput(false);
+    }
+  };
+
   return (
-    <Box sx={{ position: 'relative', minHeight: '100%' }}>
+    <Box sx={{ position: "relative", minHeight: "100%" }}>
       <Typography variant="h5" component="h2" gutterBottom>
         文件列表
       </Typography>
@@ -418,7 +500,7 @@ const FilesPage: React.FC = () => {
       )}
 
       <Paper sx={{ mb: 2, p: 2 }}>
-        <Box sx={{ display: 'flex', gap: 2 }}>
+        <Box sx={{ display: "flex", gap: 2 }}>
           <TextField
             fullWidth
             placeholder="搜索文件..."
@@ -436,7 +518,7 @@ const FilesPage: React.FC = () => {
           <Button
             variant="contained"
             onClick={handleSearch}
-            sx={{ minWidth: '120px' }}
+            sx={{ minWidth: "120px" }}
           >
             搜索
           </Button>
@@ -473,25 +555,37 @@ const FilesPage: React.FC = () => {
                   .map((file) => (
                     <TableRow key={file.id}>
                       <TableCell>
-                        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        <Box sx={{ display: "flex", alignItems: "center" }}>
                           {file.filename}
                           <IconButton
                             size="small"
-                            onClick={() => handleRenameClick(file.id, file.filename)}
+                            onClick={() =>
+                              handleRenameClick(file.id, file.filename)
+                            }
                             sx={{ ml: 1 }}
                           >
                             <EditIcon fontSize="small" />
                           </IconButton>
                         </Box>
                       </TableCell>
-                      <TableCell align="right">{formatFileSize(file.fileSize)}</TableCell>
-                      <TableCell align="right">{formatDate(file.createdAt)}</TableCell>
+                      <TableCell align="right">
+                        {formatFileSize(file.fileSize)}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatDate(file.createdAt)}
+                      </TableCell>
                       <TableCell align="right">
                         <IconButton
                           color="primary"
                           onClick={() => handleDownload(file.id, file.filename)}
                         >
                           <DownloadIcon />
+                        </IconButton>
+                        <IconButton
+                          color="primary"
+                          onClick={() => handleShareClick(file.id)}
+                        >
+                          <ShareIcon />
                         </IconButton>
                         <IconButton
                           color="error"
@@ -519,7 +613,7 @@ const FilesPage: React.FC = () => {
 
       <input
         accept="*/*"
-        style={{ display: 'none' }}
+        style={{ display: "none" }}
         id="upload-button"
         type="file"
         onChange={handleUpload}
@@ -530,7 +624,7 @@ const FilesPage: React.FC = () => {
           component="span"
           aria-label="upload"
           sx={{
-            position: 'fixed',
+            position: "fixed",
             bottom: 24,
             right: 24,
           }}
@@ -587,12 +681,107 @@ const FilesPage: React.FC = () => {
           <Button onClick={handleRenameCancel} color="primary">
             取消
           </Button>
-          <Button 
-            onClick={handleRenameConfirm} 
-            color="primary" 
-            disabled={!newFilename.trim() || newFilename === fileToRename?.filename}
+          <Button
+            onClick={handleRenameConfirm}
+            color="primary"
+            disabled={
+              !newFilename.trim() || newFilename === fileToRename?.filename
+            }
           >
             确认
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={shareDialogOpen}
+        onClose={handleShareCancel}
+        aria-labelledby="share-dialog-title"
+        aria-describedby="share-dialog-description"
+      >
+        <DialogTitle id="share-dialog-title">分享文件</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="share-dialog-description" sx={{ mb: 2 }}>
+            请设置文件分享的过期时间
+          </DialogContentText>
+          <TextField
+            margin="dense"
+            label="过期时间"
+            type="datetime-local"
+            fullWidth
+            value={expireTime}
+            onChange={(e) => setExpireTime(e.target.value)}
+            InputLabelProps={{
+              shrink: true,
+            }}
+            sx={{ mb: 2 }}
+          />
+          <Box sx={{ mb: 2 }}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={usePassword}
+                  onChange={(e) => {
+                    setUsePassword(e.target.checked);
+                    if (e.target.checked) {
+                      setSharePassword(generateRandomPassword());
+                      setShowPasswordInput(false);
+                    }
+                  }}
+                />
+              }
+              label="使用密码保护"
+            />
+          </Box>
+          {usePassword && (
+            <Box sx={{ mb: 2 }}>
+              <Typography variant="body2" color="textSecondary" sx={{ mb: 1 }}>
+                默认生成6位密码：{sharePassword}
+              </Typography>
+              <Button
+                size="small"
+                onClick={() => setShowPasswordInput(!showPasswordInput)}
+                sx={{ mr: 1 }}
+              >
+                {showPasswordInput ? "使用默认密码" : "自定义密码"}
+              </Button>
+              <Button
+                size="small"
+                onClick={() => setSharePassword(generateRandomPassword())}
+              >
+                重新生成
+              </Button>
+              {showPasswordInput && (
+                <TextField
+                  margin="dense"
+                  label="自定义密码"
+                  type="text"
+                  fullWidth
+                  value={sharePassword}
+                  onChange={handlePasswordChange}
+                  placeholder="请输入6位密码"
+                  helperText="密码必须是6位数字或字母的组合"
+                  error={
+                    sharePassword.length > 0 && !isValidPassword(sharePassword)
+                  }
+                  sx={{ mt: 2 }}
+                />
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleShareCancel} color="primary">
+            取消
+          </Button>
+          <Button
+            onClick={handleShareConfirm}
+            color="primary"
+            disabled={
+              !expireTime || (usePassword && !isValidPassword(sharePassword))
+            }
+          >
+            分享
           </Button>
         </DialogActions>
       </Dialog>
@@ -600,4 +789,4 @@ const FilesPage: React.FC = () => {
   );
 };
 
-export default FilesPage; 
+export default FilesPage;
