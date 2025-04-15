@@ -1,3 +1,8 @@
+/* 
+ * 用于保护路由，只有已认证的用户才能访问。
+ * 若未认证，则重定向到登录页面。
+ */
+
 import { Navigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Box, CircularProgress } from '@mui/material';

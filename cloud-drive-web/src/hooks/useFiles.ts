@@ -1,0 +1,234 @@
+import { useState, useCallback, useEffect } from "react";
+import { FileInfo, PaginationState, PaginationHandlers } from "../types/file";
+import {
+  fetchFiles as fetchFilesApi,
+  uploadFile as uploadFileApi,
+  downloadFile as downloadFileApi,
+  deleteFile as deleteFileApi,
+  renameFile as renameFileApi,
+  searchFiles as searchFilesApi,
+  shareFile as shareFileApi,
+} from "../services/fileApi";
+
+/**
+ * 自定义 Hook，用于管理文件列表的状态和操作。
+ * 提供了文件的获取、上传、下载、删除、重命名、搜索和分享等功能，同时管理分页状态。
+ * @returns 包含文件列表、加载状态、错误信息、分页信息以及各种文件操作函数的对象。
+ */
+export function useFiles() {
+  // 存储文件列表，初始为空数组
+  const [files, setFiles] = useState<FileInfo[]>([]);
+  // 表示是否正在加载数据，初始为 false
+  const [loading, setLoading] = useState(false);
+  // 存储错误信息，初始为 null
+  const [error, setError] = useState<string | null>(null);
+  // 当前页码，初始为 0
+  const [page, setPage] = useState(0);
+  // 每页显示的行数，初始为 10
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+
+  /**
+   * 异步获取文件列表的函数。
+   * 调用 API 获取文件列表，并更新文件状态和错误状态。
+   */
+  const fetchFiles = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await fetchFilesApi();
+      setFiles(data || []);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || "获取文件列表失败");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /**
+   * 异步上传文件的函数。
+   * 调用 API 上传文件，上传成功后重新获取文件列表。
+   * @param file - 要上传的文件对象。
+   * @returns 上传成功返回 true，失败返回 false。
+   */
+  const uploadFile = useCallback(
+    async (file: File) => {
+      try {
+        setLoading(true);
+        await uploadFileApi(file);
+        await fetchFiles();
+        setError(null);
+        return true;
+      } catch (err: any) {
+        setError(err.message || "上传失败");
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [fetchFiles]
+  );
+
+  /**
+   * 异步下载文件的函数。
+   * 调用 API 下载指定文件。
+   * @param file - 要下载的文件信息对象。
+   * @returns 下载成功返回 true，失败返回 false。
+   */
+  const downloadFile = useCallback(async (file: FileInfo) => {
+    try {
+      setLoading(true);
+      await downloadFileApi(file.path, file.filename);
+      setError(null);
+      return true;
+    } catch (err: any) {
+      setError(err.message || "下载失败");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /**
+   * 异步删除文件的函数。
+   * 调用 API 删除指定文件，删除成功后重新获取文件列表。
+   * @param fileId - 要删除的文件的 ID。
+   * @returns 删除成功返回 true，失败返回 false。
+   */
+  const deleteFile = useCallback(
+    async (fileId: string) => {
+      try {
+        setLoading(true);
+        await deleteFileApi(fileId);
+        await fetchFiles();
+        setError(null);
+        return true;
+      } catch (err: any) {
+        setError(err.message || "删除失败");
+        return false;
+      } finally {
+        // 结束加载
+        setLoading(false);
+      }
+    },
+    [fetchFiles]
+  );
+
+  /**
+   * 异步重命名文件的函数。
+   * 调用 API 重命名指定文件，重命名成功后重新获取文件列表。
+   * @param fileId - 要重命名的文件的 ID。
+   * @param newFilename - 新的文件名。
+   * @returns 重命名成功返回 true，失败返回 false。
+   */
+  const renameFile = useCallback(
+    async (fileId: string, newFilename: string) => {
+      try {
+        setLoading(true);
+        await renameFileApi(fileId, newFilename);
+        await fetchFiles();
+        setError(null);
+        return true;
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : "重命名失败";
+        setError(errorMessage);
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [fetchFiles]
+  );
+
+  /**
+   * 异步搜索文件的函数。
+   * 调用 API 根据关键词搜索文件，并更新文件列表和页码。
+   * @param keyword - 搜索关键词。
+   */
+  const searchFiles = useCallback(async (keyword: string) => {
+    try {
+      setLoading(true);
+      const data = await searchFilesApi(keyword);
+      setFiles(data || []);
+      setPage(0);
+      setError(null);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "搜索失败";
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /**
+   * 异步分享文件的函数。
+   * 调用 API 分享指定文件，并返回分享结果。
+   * @param fileId - 要分享的文件的 ID。
+   * @param expireTime - 分享链接的过期时间。
+   * @param password - 可选参数，分享链接的密码。
+   * @returns 分享成功返回分享结果，失败返回 null。
+   */
+  const shareFile = useCallback(
+    async (fileId: string, expireTime: string, password?: string) => {
+      try {
+        setLoading(true);
+        const result = await shareFileApi(fileId, expireTime, password);
+        setError(null);
+        return result;
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  /**
+   * 处理页码变化的函数。
+   * @param event - 事件对象，未使用。
+   * @param newPage - 新的页码。
+   */
+  const handlePageChange = useCallback((event: unknown, newPage: number) => {
+    setPage(newPage);
+  }, []);
+
+  /**
+   * 处理每页显示行数变化的函数。
+   * @param event - 输入元素的变化事件。
+   */
+  const handleRowsPerPageChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      setRowsPerPage(parseInt(event.target.value, 10));
+      setPage(0);
+    },
+    []
+  );
+
+  // 组件挂载或 fetchFiles 依赖项变化时，获取文件列表
+  useEffect(() => {
+    fetchFiles();
+  }, [fetchFiles]);
+
+  // 分页状态和处理函数的对象
+  const pagination: PaginationState & PaginationHandlers = {
+    page,
+    rowsPerPage,
+    count: files.length,
+    handlePageChange,
+    handleRowsPerPageChange,
+  };
+
+  return {
+    files,
+    loading,
+    error,
+    pagination,
+    fetchFiles,
+    uploadFile,
+    downloadFile,
+    deleteFile,
+    renameFile,
+    searchFiles,
+    shareFile,
+    setError,
+  };
+}

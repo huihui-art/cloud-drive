@@ -21,7 +21,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ onFilesUploaded }) => {
         allowMultiple={true}
         maxFiles={10}
         server={{
-          process: async (fieldName, file, metadata, load, error, progress) => {
+          process: async (_fieldName, file, _metadata, load, error) => {
             try {
               const formData = new FormData();
               formData.append('file', file);
