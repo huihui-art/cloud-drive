@@ -21,14 +21,13 @@ interface ShareDialogProps {
   open: boolean;
   onClose: () => void;
   onConfirm: (expireTime: string, password?: string) => void;
-  fileId: string;
+  fileId: number;
 }
 
 const ShareDialog: React.FC<ShareDialogProps> = ({
   open,
   onClose,
   onConfirm,
-  fileId,
 }) => {
   const [expireTime, setExpireTime] = useState('');
   const [usePassword, setUsePassword] = useState(false);
@@ -64,6 +63,12 @@ const ShareDialog: React.FC<ShareDialogProps> = ({
       onClose={onClose}
       aria-labelledby="share-dialog-title"
       aria-describedby="share-dialog-description"
+      PaperProps={{
+        sx: {
+          width: '350px', // 这里设置对话框的宽度
+          maxWidth: '90%', // 最大宽度限制，适配小屏幕（可选）
+        },
+      }}
     >
       <DialogTitle id="share-dialog-title">分享文件</DialogTitle>
       <DialogContent>

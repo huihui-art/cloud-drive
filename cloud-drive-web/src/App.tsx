@@ -1,40 +1,64 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import FilesPage from './pages/FilesPage';
 import SharedFilesPage from './pages/SharedFilesPage';
 import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 import './App.css';
+import { useEffect } from 'react';
+import { setNavigate } from './utils/request';
 
-function App() {
+// 将路由内容移到 AppContent 组件中
+const AppContent = () => {
+  const navigate = useNavigate();
+
+  // 立即设置 navigate 函数
+  useEffect(() => {
+    console.log('Setting navigate function');
+    setNavigate(navigate);
+    
+    // 检查是否有 token
+    const token = localStorage.getItem('token');
+    if (!token && window.location.pathname !== '/login') {
+      navigate('/login', { replace: true });
+    }
+  }, [navigate]);
+
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/files"
+        element={
+          <PrivateRoute>
+            <Layout>
+              <FilesPage />
+            </Layout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/shared"
+        element={
+          <PrivateRoute>
+            <Layout>
+              <SharedFilesPage />
+            </Layout>
+          </PrivateRoute>
+        }
+      />
+      <Route path="/" element={<Navigate to="/files" replace />} />
+    </Routes>
+  );
+};
+
+// App 组件只负责提供 Router 上下文
+const App = () => {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/files"
-          element={
-            <PrivateRoute>
-              <Layout>
-                <FilesPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route
-          path="/shared"
-          element={
-            <PrivateRoute>
-              <Layout>
-                <SharedFilesPage />
-              </Layout>
-            </PrivateRoute>
-          }
-        />
-        <Route path="/" element={<Navigate to="/files" replace />} />
-      </Routes>
+      <AppContent />
     </BrowserRouter>
   );
-}
+};
 
 export default App;

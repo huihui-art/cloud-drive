@@ -14,6 +14,7 @@ import {
   TablePagination,
   Chip,
 } from '@mui/material';
+import { getSharedFiles } from '../services/fileApi';
 
 interface SharedFile {
   shareCode: string;
@@ -35,33 +36,17 @@ const SharedFilesPage: React.FC = () => {
   const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const fetchSharedFiles = async () => {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      const token = localStorage.getItem('token');
-      if (!token) {
-        handleUnauthorized();
-        return;
-      }
-
-      const response = await fetch('/api/share/list', {
-        headers: {
-          'Authorization': token,
-        },
-      });
-
-      if (response.status === 401) {
-        handleUnauthorized();
-        return;
-      }
-
-      const data = await response.json();
-      if (data.code === 200) {
-        setFiles(data.data || []);
-      } else {
-        setError(data.message || '获取分享文件列表失败');
-      }
+      const data = await getSharedFiles();
+      setFiles(data);
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('网络错误，请稍后重试');
+      }
     } finally {
       setLoading(false);
     }
@@ -70,11 +55,6 @@ const SharedFilesPage: React.FC = () => {
   useEffect(() => {
     fetchSharedFiles();
   }, []);
-
-  const handleUnauthorized = () => {
-    localStorage.removeItem('token');
-    window.location.href = '/login';
-  };
 
   const handleChangePage = (event: unknown, newPage: number) => {
     setPage(newPage);

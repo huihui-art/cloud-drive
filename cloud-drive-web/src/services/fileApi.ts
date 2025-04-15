@@ -1,113 +1,100 @@
-import { FileInfo } from '../types/file';
+import { FileInfo, ShareInfo } from '../types/file';
+import { request } from '../utils/request';
 
-const BASE_URL = '/api/file';
+const API_BASE_URL = '/api';
 
-const getAuthHeader = () => {
-  const token = localStorage.getItem("token");
-  if (!token) {
-    throw new Error("No token found");
-  }
-  return { Authorization: token };
-};
-
-const handleResponse = async (response: Response) => {
-  if (response.status === 401) {
-    localStorage.removeItem("token");
-    window.location.href = "/login";
-    return null;
+export const fetchFiles = async (parentId?: number): Promise<FileInfo[]> => {
+  const url = new URL(`${API_BASE_URL}/files`, window.location.origin);
+  if (parentId !== undefined) {
+    url.searchParams.append('parentId', parentId.toString());
   }
 
-  const data = await response.json();
-  if (data.code === 200) {
-    return data.data;
-  }
-  throw new Error(data.message || "请求失败");
+  return request<FileInfo[]>(url.toString());
 };
 
-export const fetchFiles = async (): Promise<FileInfo[]> => {
-  const response = await fetch(`${BASE_URL}/list`, {
-    headers: getAuthHeader(),
-  });
-  return handleResponse(response);
-};
-
-export const uploadFile = async (file: File): Promise<FileInfo> => {
+export const uploadFile = async (file: File, parentId?: number): Promise<string> => {
   const formData = new FormData();
   formData.append("file", file);
-
-  const response = await fetch(`${BASE_URL}/upload`, {
-    method: "POST",
-    headers: getAuthHeader(),
-    body: formData,
-  });
-  return handleResponse(response);
-};
-
-export const downloadFile = async (path: string, filename: string): Promise<void> => {
-  const response = await fetch(
-    `${BASE_URL}/download?path=${encodeURIComponent(path)}`,
-    {
-      headers: getAuthHeader(),
-    }
-  );
-
-  if (!response.ok) {
-    throw new Error("下载失败");
+  if (parentId !== undefined) {
+    formData.append("parentId", parentId.toString());
   }
 
-  const blob = await response.blob();
+  return request<string>(`${API_BASE_URL}/files`, {
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const downloadFile = async (fileId: number, originalFilename: string): Promise<void> => {
+  const blob = await request<Blob>(`${API_BASE_URL}/files/${fileId}/content`, {
+    responseType: 'blob'
+  });
+
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = originalFilename;
   document.body.appendChild(a);
   a.click();
   window.URL.revokeObjectURL(url);
   document.body.removeChild(a);
 };
 
-export const deleteFile = async (fileId: string): Promise<void> => {
-  const response = await fetch(`${BASE_URL}/delete?fileId=${fileId}`, {
+export const deleteFile = async (fileId: number): Promise<void> => {
+  return request<void>(`${API_BASE_URL}/files/${fileId}`, {
     method: "DELETE",
-    headers: getAuthHeader(),
   });
-  return handleResponse(response);
 };
 
-export const renameFile = async (fileId: string, newFilename: string): Promise<void> => {
-  const response = await fetch(
-    `${BASE_URL}/rename?fileId=${fileId}&newFilename=${encodeURIComponent(newFilename)}`,
-    {
-      method: "PUT",
-      headers: getAuthHeader(),
-    }
-  );
-  return handleResponse(response);
+export const renameFile = async (fileId: number, newFilename: string): Promise<void> => {
+  return request<void>(`${API_BASE_URL}/files/${fileId}/name`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ newFilename }),
+  });
 };
 
 export const searchFiles = async (keyword: string): Promise<FileInfo[]> => {
-  const response = await fetch(
-    `${BASE_URL}/search?keyword=${encodeURIComponent(keyword)}`,
-    {
-      headers: getAuthHeader(),
-    }
+  return request<FileInfo[]>(
+    `${API_BASE_URL}/files/search?keyword=${encodeURIComponent(keyword)}`
   );
-  return handleResponse(response);
 };
 
 export const shareFile = async (
-  fileId: string,
+  fileId: number,
   expireTime: string,
   password?: string
-): Promise<{ shareCode: string }> => {
-  let url = `${BASE_URL}/share/create?fileId=${fileId}&expireTime=${encodeURIComponent(expireTime)}`;
+): Promise<ShareInfo> => {
+  return request<ShareInfo>(`${API_BASE_URL}/shares`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      fileId,
+      expireTime,
+      password,
+    }),
+  });
+};
+
+export const getSharedFiles = async (): Promise<ShareInfo[]> => {
+  return request<ShareInfo[]>(`${API_BASE_URL}/shares`);
+};
+
+export const getShareInfo = async (shareCode: string, password?: string): Promise<ShareInfo> => {
+  const url = new URL(`${API_BASE_URL}/shares/${shareCode}`, window.location.origin);
   if (password) {
-    url += `&password=${encodeURIComponent(password)}`;
+    url.searchParams.append('password', password);
   }
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: getAuthHeader(),
+  return request<ShareInfo>(url.toString());
+};
+
+export const cancelShare = async (shareCode: string): Promise<void> => {
+  return request<void>(`${API_BASE_URL}/shares/${shareCode}`, {
+    method: "DELETE",
   });
-  return handleResponse(response);
 }; 

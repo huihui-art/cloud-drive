@@ -1,12 +1,15 @@
 package com.cloudrive.service;
 
-import com.cloudrive.model.entity.FileInfo;
-import com.cloudrive.model.vo.FileListVO;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.util.List;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import com.cloudrive.model.vo.FileListVO;
+
+/**
+ * 文件服务接口
+ */
 public interface FileService {
     /**
      * 上传文件
@@ -16,7 +19,7 @@ public interface FileService {
     /**
      * 下载文件
      */
-    byte[] downloadFile(String path) throws IOException;
+    byte[] downloadFile(Long fileId) throws IOException;
 
     /**
      * 获取文件列表
@@ -37,4 +40,9 @@ public interface FileService {
      * 搜索文件
      */
     List<FileListVO> searchFiles(String keyword);
+
+    /**
+     * 获取文件名
+     */
+    String getFilename(Long fileId);
 } 

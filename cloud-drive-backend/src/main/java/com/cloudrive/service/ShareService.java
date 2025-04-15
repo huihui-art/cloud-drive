@@ -1,12 +1,13 @@
 package com.cloudrive.service;
 
-import com.cloudrive.model.entity.FileInfo;
-import com.cloudrive.model.entity.ShareRecord;
-import com.cloudrive.model.vo.ShareFileVO;
-
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.cloudrive.model.vo.ShareFileVO;
+
+/**
+ * 文件分享服务接口
+ */
 public interface ShareService {
     /**
      * 创建分享链接

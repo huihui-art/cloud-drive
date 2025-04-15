@@ -7,11 +7,14 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cloudrive.common.result.Result;
+import com.cloudrive.model.dto.ShareAccessDTO;
+import com.cloudrive.model.dto.ShareCreateDTO;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.service.ShareService;
 
@@ -21,64 +24,60 @@ import cn.dev33.satoken.annotation.SaCheckLogin;
  * 分享管理
  */
 @RestController
-@RequestMapping("/api/share")
+@RequestMapping("/api/shares")
 public class ShareController {
 
     @Autowired
     private ShareService shareService;
 
     /**
-     * 创建分享链接
+     * 创建分享
      */ 
-    @PostMapping("/create")
+    @PostMapping
     @SaCheckLogin
-    public Result<ShareFileVO> createShare(
-            @RequestParam("fileId") Long fileId,
-            @RequestParam("expireTime") String expireTime,
-            @RequestParam(value = "password", required = false) String password) {
+    public Result<ShareFileVO> createShare(@RequestBody ShareCreateDTO dto) {
         ShareFileVO vo = shareService.createShare(
-                fileId,
-                java.time.LocalDateTime.parse(expireTime),
-                password
+                dto.getFileId(),
+                dto.getExpireTime(),
+                dto.getPassword()
         );
         return Result.success(vo);
     }
 
-
     /**
-     * 通过分享码（shareCode）和密码（可选）访问分享的文件
+     * 获取当前用户的所有分享
      */
-    @PostMapping("/access")
-    public Result<ShareFileVO> accessShare(
-            @RequestParam("shareCode") String shareCode,
-            @RequestParam(value = "password", required = false) String password) {
-        ShareFileVO shareFile = shareService.accessShare(shareCode, password);
-        return Result.success(shareFile);
-    }
-
-    /**
-     * 检查分享链接是否已过期
-     */
-    @GetMapping("/check")
-    public Result<Boolean> checkShare(@RequestParam("shareCode") String shareCode) {
-        boolean isExpired = shareService.isShareExpired(shareCode);
-        return Result.success(!isExpired);
-    }
-
-    /**
-     * 获取当前用户的所有分享文件列表
-     */
-    @GetMapping("/list")
+    @GetMapping
+    @SaCheckLogin
     public Result<List<ShareFileVO>> getSharedFiles() {
         List<ShareFileVO> sharedFiles = shareService.getSharedFiles();
         return Result.success(sharedFiles);
     }
 
     /**
+     * 获取分享详情
+     */
+    @GetMapping("/{shareCode}")
+    public Result<ShareFileVO> getShare(@PathVariable String shareCode,@RequestParam(required = false) String password) {
+        ShareFileVO shareFile = shareService.accessShare(shareCode, password);
+        return Result.success(shareFile);
+    }
+
+    /**
+     * 验证分享密码
+     */
+    @PostMapping("/{shareCode}/verification")
+    public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @RequestBody ShareAccessDTO dto) {
+        ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
+        return Result.success(shareFile);
+    }
+
+    /**
      * 取消分享
      */
-    @DeleteMapping("/cancel")
-    public Result<Void> cancelShare(@RequestParam("shareCode") String shareCode) {
+    @DeleteMapping("/{shareCode}")
+    @SaCheckLogin
+    public Result<Void> cancelShare(@PathVariable String shareCode) {
         shareService.cancelShare(shareCode);
         return Result.success();
     }

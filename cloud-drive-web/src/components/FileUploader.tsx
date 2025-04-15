@@ -26,7 +26,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ onFilesUploaded }) => {
               const formData = new FormData();
               formData.append('file', file);
 
-              const response = await fetch('/api/file/upload', {
+              const response = await fetch('/api/files', {
                 method: 'POST',
                 headers: {
                   'Authorization': `${localStorage.getItem('token')}`

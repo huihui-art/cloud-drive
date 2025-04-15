@@ -31,10 +31,11 @@ export function useFiles() {
    * 异步获取文件列表的函数。
    * 调用 API 获取文件列表，并更新文件状态和错误状态。
    */
-  const fetchFiles = useCallback(async () => {
+  const fetchFiles = useCallback(async (parentId?: number) => {
     try {
       setLoading(true);
-      const data = await fetchFilesApi();
+      const data = await fetchFilesApi(parentId);
+      console.log('Fetched files:', data);
       setFiles(data || []);
       setError(null);
     } catch (err: any) {
@@ -48,14 +49,15 @@ export function useFiles() {
    * 异步上传文件的函数。
    * 调用 API 上传文件，上传成功后重新获取文件列表。
    * @param file - 要上传的文件对象。
+   * @param parentId - 父目录ID（可选）
    * @returns 上传成功返回 true，失败返回 false。
    */
   const uploadFile = useCallback(
-    async (file: File) => {
+    async (file: File, parentId?: number) => {
       try {
         setLoading(true);
-        await uploadFileApi(file);
-        await fetchFiles();
+        await uploadFileApi(file, parentId);
+        await fetchFiles(parentId);
         setError(null);
         return true;
       } catch (err: any) {
@@ -77,7 +79,7 @@ export function useFiles() {
   const downloadFile = useCallback(async (file: FileInfo) => {
     try {
       setLoading(true);
-      await downloadFileApi(file.path, file.filename);
+      await downloadFileApi(file.id, file.originalFilename);
       setError(null);
       return true;
     } catch (err: any) {
@@ -95,7 +97,7 @@ export function useFiles() {
    * @returns 删除成功返回 true，失败返回 false。
    */
   const deleteFile = useCallback(
-    async (fileId: string) => {
+    async (fileId: number) => {
       try {
         setLoading(true);
         await deleteFileApi(fileId);
@@ -106,7 +108,6 @@ export function useFiles() {
         setError(err.message || "删除失败");
         return false;
       } finally {
-        // 结束加载
         setLoading(false);
       }
     },
@@ -121,7 +122,7 @@ export function useFiles() {
    * @returns 重命名成功返回 true，失败返回 false。
    */
   const renameFile = useCallback(
-    async (fileId: string, newFilename: string) => {
+    async (fileId: number, newFilename: string) => {
       try {
         setLoading(true);
         await renameFileApi(fileId, newFilename);
@@ -168,12 +169,15 @@ export function useFiles() {
    * @returns 分享成功返回分享结果，失败返回 null。
    */
   const shareFile = useCallback(
-    async (fileId: string, expireTime: string, password?: string) => {
+    async (fileId: number, expireTime: string, password?: string) => {
       try {
         setLoading(true);
         const result = await shareFileApi(fileId, expireTime, password);
         setError(null);
         return result;
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : "分享失败";
+        setError(errorMessage);
         return null;
       } finally {
         setLoading(false);

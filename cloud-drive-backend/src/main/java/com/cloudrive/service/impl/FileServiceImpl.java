@@ -1,6 +1,15 @@
 package com.cloudrive.service.impl;
 
-import cn.dev33.satoken.stp.StpUtil;
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.model.entity.FileInfo;
 import com.cloudrive.model.entity.User;
@@ -10,15 +19,8 @@ import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.FileService;
 import com.cloudrive.service.StorageService;
 import com.cloudrive.service.StorageServiceFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.stream.Collectors;
+import cn.dev33.satoken.stp.StpUtil;
 
 @Service
 public class FileServiceImpl implements FileService {
@@ -72,19 +74,24 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
-    public byte[] downloadFile(String path) throws IOException {
+    public byte[] downloadFile(Long fileId) throws IOException {
         // 获取当前登录用户
         User currentUser = getCurrentUser();
         
+        // 获取文件信息
+        FileInfo fileInfo = fileInfoRepository.findById(fileId)
+                .orElseThrow(() -> new BusinessException("文件不存在"));
+        
         // 验证文件权限
-        FileInfo fileInfo = fileInfoRepository.findByPathAndUserId(path, currentUser.getId())
-                .orElseThrow(() -> new BusinessException("文件不存在或无权访问"));
+        if (!fileInfo.getUser().getId().equals(currentUser.getId())) {
+            throw new BusinessException("无权访问此文件");
+        }
         
         // 获取存储服务
         StorageService storageService = storageServiceFactory.getStorageService();
         
         // 下载文件
-        return storageService.downloadFile(path);
+        return storageService.downloadFile(fileInfo.getPath());
     }
 
     @Override
@@ -204,9 +211,16 @@ public class FileServiceImpl implements FileService {
         }).collect(Collectors.toList());
     }
 
+    @Override
+    public String getFilename(Long fileId) {
+        FileInfo fileInfo = fileInfoRepository.findById(fileId)
+                .orElseThrow(() -> new BusinessException("文件不存在"));
+        return fileInfo.getFilename();
+    }
+
     private User getCurrentUser() {
         // 获取当前登录用户的ID
-        Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
+        Long userId = Long.valueOf(StpUtil.getLoginIdAsString());
         // 从数据库获取用户信息
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));

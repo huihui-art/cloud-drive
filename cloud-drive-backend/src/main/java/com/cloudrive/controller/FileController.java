@@ -2,6 +2,7 @@ package com.cloudrive.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.cloudrive.common.result.Result;
+import com.cloudrive.model.dto.FileRenameDTO;
 import com.cloudrive.model.vo.FileListVO;
 import com.cloudrive.service.FileService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import java.util.List;
  * 文件管理
  */
 @RestController
-@RequestMapping("/api/file")
+@RequestMapping("/api/files")
 public class FileController {
 
     @Autowired
@@ -29,7 +30,7 @@ public class FileController {
     /**
      * 上传文件
      */
-    @PostMapping("/upload")
+    @PostMapping
     @SaCheckLogin
     public Result<String> uploadFile(
             @RequestParam("file") MultipartFile file,
@@ -39,56 +40,13 @@ public class FileController {
     }
 
     /**
-     * 下载文件
+     * 获取文件列表
      */
-    @GetMapping("/download")
-    @SaCheckLogin
-    public ResponseEntity<byte[]> downloadFile(@RequestParam("path") String path) throws IOException {
-        byte[] content = fileService.downloadFile(path);
-        
-        // 设置响应头
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-        headers.setContentDisposition(ContentDisposition.builder("attachment")
-                .filename(path.substring(path.lastIndexOf("/") + 1), StandardCharsets.UTF_8)
-                .build());
-        headers.setContentLength(content.length);
-        
-        return ResponseEntity.ok()
-                .headers(headers)
-                .body(content);
-    }
-
-    /**
-     * 列出文件
-     */
-    @GetMapping("/list")
+    @GetMapping
     @SaCheckLogin
     public Result<List<FileListVO>> listFiles(@RequestParam(value = "parentId", required = false) Long parentId) {
         List<FileListVO> fileListVOs = fileService.listFiles(parentId);
         return Result.success(fileListVOs);
-    }
-
-    /**
-     * 删除文件
-     */
-    @DeleteMapping("/delete")
-    @SaCheckLogin
-    public Result<Void> deleteFile(@RequestParam("fileId") Long fileId) throws IOException {
-        fileService.deleteFile(fileId);
-        return Result.success();
-    }
-
-    /**
-     * 重命名文件
-     */
-    @PutMapping("/rename")
-    @SaCheckLogin
-    public Result<Void> renameFile(
-            @RequestParam("fileId") Long fileId,
-            @RequestParam("newFilename") String newFilename) {
-        fileService.renameFile(fileId, newFilename);
-        return Result.success();
     }
 
     /**
@@ -99,5 +57,46 @@ public class FileController {
     public Result<List<FileListVO>> searchFiles(@RequestParam String keyword) {
         List<FileListVO> files = fileService.searchFiles(keyword);
         return Result.success(files);
+    }
+
+    /**
+     * 下载文件
+     */
+    @GetMapping("/{fileId}/content")
+    @SaCheckLogin
+    public ResponseEntity<byte[]> downloadFile(@PathVariable Long fileId) throws IOException {
+        byte[] content = fileService.downloadFile(fileId);
+        
+        // 设置响应头
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headers.setContentDisposition(ContentDisposition.builder("attachment")
+                .filename(fileService.getFilename(fileId), StandardCharsets.UTF_8)
+                .build());
+        headers.setContentLength(content.length);
+        
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(content);
+    }
+
+    /**
+     * 重命名文件
+     */
+    @PatchMapping("/{fileId}/name")
+    @SaCheckLogin
+    public Result<Void> renameFile(@PathVariable Long fileId, @RequestBody FileRenameDTO dto) {
+        fileService.renameFile(fileId, dto.getNewFilename());
+        return Result.success();
+    }
+
+    /**
+     * 删除文件
+     */
+    @DeleteMapping("/{fileId}")
+    @SaCheckLogin
+    public Result<Void> deleteFile(@PathVariable Long fileId) throws IOException {
+        fileService.deleteFile(fileId);
+        return Result.success();
     }
 } 

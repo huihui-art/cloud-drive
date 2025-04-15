@@ -71,6 +71,13 @@ const FilesPage: React.FC = () => {
     }
   }, [uploadFile, showSuccess]);
 
+  const handleDownload = useCallback(async (file: FileInfo) => {
+    const success = await downloadFile(file);
+    if (success) {
+      showSuccess('文件下载成功');
+    }
+  }, [downloadFile, showSuccess]);
+
   return (
     <Box sx={{ position: "relative", minHeight: "100%" }}>
       <Typography variant="h5" component="h2" gutterBottom>
@@ -89,7 +96,7 @@ const FilesPage: React.FC = () => {
         files={files}
         loading={loading}
         pagination={pagination}
-        onDownload={downloadFile}
+        onDownload={handleDownload}
         onDeleteClick={openDeleteDialog}
         onRenameClick={openRenameDialog}
         onShareClick={openShareDialog}
@@ -119,10 +126,10 @@ const FilesPage: React.FC = () => {
         open={isShareOpen}
         onClose={closeShareDialog}
         onConfirm={handleShareConfirm}
-        fileId={fileToShare?.id || ''}
+        fileId={fileToShare?.id || 0}
       />
     </Box>
   );
 };
 
-export default FilesPage;
+export default FilesPage; 
