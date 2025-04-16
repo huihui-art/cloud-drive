@@ -8,6 +8,7 @@ import {
   renameFile as renameFileApi,
   searchFiles as searchFilesApi,
   shareFile as shareFileApi,
+  cancelShare as cancelShareApi,
 } from "../services/fileApi";
 
 /**
@@ -187,6 +188,27 @@ export function useFiles() {
   );
 
   /**
+   * 异步取消分享的函数。
+   * 调用 API 取消指定文件的分享。
+   * @param shareCode - 分享码。
+   * @returns 取消成功返回 true，失败返回 false。
+   */
+  const cancelShare = useCallback(async (shareCode: string) => {
+    try {
+      setLoading(true);
+      await cancelShareApi(shareCode);
+      setError(null);
+      return true;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "取消分享失败";
+      setError(errorMessage);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /**
    * 处理页码变化的函数。
    * @param event - 事件对象，未使用。
    * @param newPage - 新的页码。
@@ -233,6 +255,7 @@ export function useFiles() {
     renameFile,
     searchFiles,
     shareFile,
+    cancelShare,
     setError,
   };
 }

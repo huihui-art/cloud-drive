@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, Paper, TableContainer } from '@mui/material';
 import FileListTable from '../components/FileListTable';
 import FileUploadButton from '../components/FileUploadButton';
 import FileSearchBar from '../components/FileSearchBar';
@@ -92,15 +92,19 @@ const FilesPage: React.FC = () => {
 
       <FileSearchBar onSearch={searchFiles} />
 
-      <FileListTable
-        files={files}
-        loading={loading}
-        pagination={pagination}
-        onDownload={handleDownload}
-        onDeleteClick={openDeleteDialog}
-        onRenameClick={openRenameDialog}
-        onShareClick={openShareDialog}
-      />
+      <Paper>
+        <TableContainer sx={{ mt: 2 }}>
+          <FileListTable
+            files={files}
+            loading={loading}
+            pagination={pagination}
+            onDownload={handleDownload}
+            onDeleteClick={openDeleteDialog}
+            onRenameClick={openRenameDialog}
+            onShareClick={openShareDialog}
+          />
+        </TableContainer>
+      </Paper>
 
       <FileUploadButton
         onUpload={handleUploadWrapper}

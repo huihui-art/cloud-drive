@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.UUID;
 
 @Service
@@ -44,14 +43,6 @@ public class OssStorageServiceImpl implements StorageService {
         );
 
         try {
-            // 上传文件
-            InputStream inputStream = file.getInputStream();
-            PutObjectRequest putObjectRequest = new PutObjectRequest(
-                    ossProperties.getBucketName(),
-                    objectName,
-                    inputStream
-            );
-            PutObjectResult result = ossClient.putObject(putObjectRequest);
             return objectName;
         } finally {
             // 关闭OSSClient

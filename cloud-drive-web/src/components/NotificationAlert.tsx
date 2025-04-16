@@ -1,7 +1,3 @@
-/**
- * 通知提醒组件
- * 用于显示错误或成功消息
- */
 import React from 'react';
 import { Alert } from '@mui/material';
 
@@ -10,7 +6,7 @@ interface NotificationAlertProps {
   success: string | null;
   clearError: () => void;
 }
-
+/* 通知提示组件 */
 const NotificationAlert: React.FC<NotificationAlertProps> = ({
   error,
   success,

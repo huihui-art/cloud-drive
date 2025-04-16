@@ -1,6 +1,3 @@
-/**
- * 确认对话框组件
- */
 import React from 'react';
 import { Fab, CircularProgress } from '@mui/material';
 import { CloudUpload as UploadIcon } from '@mui/icons-material';
@@ -9,7 +6,7 @@ interface FileUploadButtonProps {
   onUpload: (file: File) => void;
   uploading: boolean;
 }
-
+/* 文件上传按钮组件 */
 const FileUploadButton: React.FC<FileUploadButtonProps> = ({ onUpload, uploading }) => {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
