@@ -40,3 +40,4 @@ application.yml
 application-*.yml
 !application.yml.example
 !application-example.yml 
+cloud-drive-backend/wrk_429_results.txt

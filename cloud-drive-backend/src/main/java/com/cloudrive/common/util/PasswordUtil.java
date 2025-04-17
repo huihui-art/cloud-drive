@@ -1,4 +1,4 @@
-package com.cloudrive.util;
+package com.cloudrive.common.util;
 
 import org.mindrot.jbcrypt.BCrypt;
 

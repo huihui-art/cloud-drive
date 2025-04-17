@@ -2,8 +2,6 @@ package com.cloudrive.service.impl;
 
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.OSSClientBuilder;
-import com.aliyun.oss.model.PutObjectRequest;
-import com.aliyun.oss.model.PutObjectResult;
 import com.cloudrive.config.properties.OssProperties;
 import com.cloudrive.service.StorageService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +11,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.UUID;
 
+/**
+ * 阿里云OSS存储服务实现类
+ */
 @Service
 public class OssStorageServiceImpl implements StorageService {
 

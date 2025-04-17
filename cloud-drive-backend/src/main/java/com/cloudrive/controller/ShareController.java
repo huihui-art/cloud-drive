@@ -12,13 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.cloudrive.common.annotation.RateLimit;
+import com.cloudrive.common.annotation.RateLimit.Dimension;
 import com.cloudrive.common.result.Result;
 import com.cloudrive.model.dto.ShareAccessDTO;
 import com.cloudrive.model.dto.ShareCreateDTO;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.service.ShareService;
-
-import cn.dev33.satoken.annotation.SaCheckLogin;
 
 /**
  * 分享管理
@@ -34,7 +34,8 @@ public class ShareController {
      * 创建分享
      */ 
     @PostMapping
-    @SaCheckLogin
+    // 限制用户和IP访问频率
+    @RateLimit(dimensions = {Dimension.USER, Dimension.IP}, permitsPerSecond = 5.0, timeout = 1000)
     public Result<ShareFileVO> createShare(@RequestBody ShareCreateDTO dto) {
         ShareFileVO vo = shareService.createShare(
                 dto.getFileId(),
@@ -48,7 +49,6 @@ public class ShareController {
      * 获取当前用户的所有分享
      */
     @GetMapping
-    @SaCheckLogin
     public Result<List<ShareFileVO>> getSharedFiles() {
         List<ShareFileVO> sharedFiles = shareService.getSharedFiles();
         return Result.success(sharedFiles);
@@ -58,6 +58,8 @@ public class ShareController {
      * 获取分享详情
      */
     @GetMapping("/{shareCode}")
+    // 限制IP访问频率
+    @RateLimit(dimensions = {Dimension.IP}, permitsPerSecond = 10.0, timeout = 1000)
     public Result<ShareFileVO> getShare(@PathVariable String shareCode,@RequestParam(required = false) String password) {
         ShareFileVO shareFile = shareService.accessShare(shareCode, password);
         return Result.success(shareFile);
@@ -76,7 +78,6 @@ public class ShareController {
      * 取消分享
      */
     @DeleteMapping("/{shareCode}")
-    @SaCheckLogin
     public Result<Void> cancelShare(@PathVariable String shareCode) {
         shareService.cancelShare(shareCode);
         return Result.success();

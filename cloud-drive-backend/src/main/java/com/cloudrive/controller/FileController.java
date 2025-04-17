@@ -1,6 +1,5 @@
 package com.cloudrive.controller;
 
-import cn.dev33.satoken.annotation.SaCheckLogin;
 import com.cloudrive.common.result.Result;
 import com.cloudrive.model.dto.FileRenameDTO;
 import com.cloudrive.model.vo.FileListVO;
@@ -31,7 +30,6 @@ public class FileController {
      * 上传文件
      */
     @PostMapping
-    @SaCheckLogin
     public Result<String> uploadFile(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "parentId", required = false) Long parentId) throws IOException {
@@ -43,7 +41,6 @@ public class FileController {
      * 获取文件列表
      */
     @GetMapping
-    @SaCheckLogin
     public Result<List<FileListVO>> listFiles(@RequestParam(value = "parentId", required = false) Long parentId) {
         List<FileListVO> fileListVOs = fileService.listFiles(parentId);
         return Result.success(fileListVOs);
@@ -53,7 +50,6 @@ public class FileController {
      * 搜索文件
      */
     @GetMapping("/search")
-    @SaCheckLogin
     public Result<List<FileListVO>> searchFiles(@RequestParam String keyword) {
         List<FileListVO> files = fileService.searchFiles(keyword);
         return Result.success(files);
@@ -63,7 +59,6 @@ public class FileController {
      * 下载文件
      */
     @GetMapping("/{fileId}/content")
-    @SaCheckLogin
     public ResponseEntity<byte[]> downloadFile(@PathVariable Long fileId) throws IOException {
         byte[] content = fileService.downloadFile(fileId);
         
@@ -84,7 +79,6 @@ public class FileController {
      * 重命名文件
      */
     @PatchMapping("/{fileId}/name")
-    @SaCheckLogin
     public Result<Void> renameFile(@PathVariable Long fileId, @RequestBody FileRenameDTO dto) {
         fileService.renameFile(fileId, dto.getNewFilename());
         return Result.success();
@@ -94,7 +88,6 @@ public class FileController {
      * 删除文件
      */
     @DeleteMapping("/{fileId}")
-    @SaCheckLogin
     public Result<Void> deleteFile(@PathVariable Long fileId) throws IOException {
         fileService.deleteFile(fileId);
         return Result.success();

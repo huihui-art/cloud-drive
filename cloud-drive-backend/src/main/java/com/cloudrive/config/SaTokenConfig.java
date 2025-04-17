@@ -15,9 +15,16 @@ public class SaTokenConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         // 注册 Sa-Token 拦截器，打开注解式鉴权功能 
         registry.addInterceptor(new SaInterceptor(handler -> {
-            // 登录校验 -- 拦截所有路由，并排除/user/doLogin 用于开放登录 
+            // 登录校验 -- 拦截所有路由，并排除一些不需要登录访问的接口
             SaRouter.match("/**")
-                    .notMatch("/api/user/login", "/api/user/register")
+                    .notMatch(
+                        // 用户相关
+                        "/api/user/login", 
+                        "/api/user/register",
+                        // 分享相关
+                        "/api/shares/{shareCode}",
+                        "/api/shares/{shareCode}/verification"
+                    )
                     .check(r -> StpUtil.checkLogin());
         })).addPathPatterns("/**");
     }

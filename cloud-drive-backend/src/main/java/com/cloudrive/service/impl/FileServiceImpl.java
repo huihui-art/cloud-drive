@@ -19,9 +19,11 @@ import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.FileService;
 import com.cloudrive.service.StorageService;
 import com.cloudrive.service.StorageServiceFactory;
-
 import cn.dev33.satoken.stp.StpUtil;
 
+/**
+ * 文件服务实现类
+ */
 @Service
 public class FileServiceImpl implements FileService {
 

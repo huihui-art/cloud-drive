@@ -2,12 +2,13 @@ package com.cloudrive.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.cloudrive.common.exception.BusinessException;
+import com.cloudrive.common.util.PasswordUtil;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.LoginVO;
 import com.cloudrive.model.vo.RegisterVO;
 import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.UserService;
-import com.cloudrive.util.PasswordUtil;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
+/**
+ * 用户服务实现类
+ */
 @Service
 public class UserServiceImpl implements UserService {
     private static final Logger logger = LoggerFactory.getLogger(UserServiceImpl.class);
