@@ -8,9 +8,6 @@ if init_file then
     init_file:close()
 end
 
--- 创建一个标志文件，标记该线程是否已开始记录
-local thread_flag_file = "thread_started.flag"
-local flag = io.open(thread_flag_file, "w")
 if flag then flag:close() end
 
 -- 每次请求完成时执行
@@ -88,7 +85,6 @@ done = function(summary, latency, requests)
     io.write(string.format("Capture rate: %.1f%% of total requests\n", 
                          (total_codes/summary.requests)*100))
     
-    -- 可选：清理文件
-    -- os.remove(result_file)
-    -- os.remove(thread_flag_file)
+    -- 清理文件
+    os.remove(result_file)
 end
