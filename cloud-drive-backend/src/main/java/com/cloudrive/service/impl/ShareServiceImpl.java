@@ -22,6 +22,7 @@ import com.cloudrive.service.ShareService;
 import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.mapper.ShareMapper;
 import com.cloudrive.constant.ShareConstants;
+import com.cloudrive.redis.ShareQueueRedis;
 
 import cn.dev33.satoken.stp.StpUtil;
 
@@ -41,13 +42,13 @@ public class ShareServiceImpl implements ShareService {
     private UserRepository userRepository;
 
     @Autowired
-    private RedissonClient redissonClient;
-
-    @Autowired
     private ShareTokenRedis shareTokenRedis;
 
     @Autowired
     private ShareMapper shareMapper;
+
+    @Autowired
+    private ShareQueueRedis shareQueueRedis;
 
     @Override
     @Transactional
@@ -157,9 +158,7 @@ public class ShareServiceImpl implements ShareService {
         }
         
         // 从延时队列中移除
-        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(ShareConstants.Redis.SHARE_QUEUE);
-        RDelayedQueue<Long> delayedQueue = redissonClient.getDelayedQueue(blockingQueue);
-        delayedQueue.remove(shareRecord.getId());
+        shareQueueRedis.removeFromDelayedQueue(shareRecord.getId());
         
         // 删除分享记录
         shareRecordRepository.delete(shareRecord);
@@ -207,13 +206,7 @@ public class ShareServiceImpl implements ShareService {
     }
 
     private void addToDelayedQueue(Long shareId, LocalDateTime expireTime) {
-        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(ShareConstants.Redis.SHARE_QUEUE);
-        RDelayedQueue<Long> delayedQueue = redissonClient.getDelayedQueue(blockingQueue);
-        
-        long delay = expireTime.toEpochSecond(java.time.ZoneOffset.UTC) - 
-                    LocalDateTime.now().toEpochSecond(java.time.ZoneOffset.UTC);
-        
-        delayedQueue.offer(shareId, delay, java.util.concurrent.TimeUnit.SECONDS);
+        shareQueueRedis.addToDelayedQueue(shareId, expireTime);
     }
 
     private User getCurrentUser() {
