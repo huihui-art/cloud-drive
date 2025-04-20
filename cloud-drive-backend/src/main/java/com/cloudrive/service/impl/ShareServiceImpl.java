@@ -20,10 +20,9 @@ import com.cloudrive.repository.ShareRecordRepository;
 import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.ShareService;
 import com.cloudrive.service.ShareTokenService;
+import com.cloudrive.mapper.ShareMapper;
 
 import cn.dev33.satoken.stp.StpUtil;
-import org.redisson.api.RBucket;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 文件分享服务实现类
@@ -47,10 +46,10 @@ public class ShareServiceImpl implements ShareService {
     @Autowired
     private ShareTokenService shareTokenService;
 
-    private static final String SHARE_QUEUE = "share:expire:queue";
-    private static final String TOKEN_PREFIX = "share_token:";
-    private static final long TOKEN_EXPIRE_TIME = 24 * 60 * 60; // 24小时
+    @Autowired
+    private ShareMapper shareMapper;
 
+    private static final String SHARE_QUEUE = "share:expire:queue";
     @Override
     @Transactional
     public ShareFileVO createShare(Long fileId, LocalDateTime expireTime, String password) {
@@ -70,31 +69,14 @@ public class ShareServiceImpl implements ShareService {
         String shareCode = generateShareCode();
         
         // 创建分享记录
-        ShareRecord shareRecord = new ShareRecord();
-        shareRecord.setFile(file);
-        shareRecord.setUser(currentUser);
-        shareRecord.setShareCode(shareCode);
-        shareRecord.setPassword(password);
-        shareRecord.setExpireTime(expireTime);
-        shareRecord.setIsExpired(false);
-        shareRecord.setVisitCount(0);
-        shareRecord.setCreateTime(LocalDateTime.now());
-        
+        ShareRecord shareRecord = shareMapper.toShareRecord(file, currentUser, shareCode, password, expireTime);
         shareRecord = shareRecordRepository.save(shareRecord);
         
         // 添加到延时队列
         addToDelayedQueue(shareRecord.getId(), expireTime);
         
         // 返回分享信息
-        ShareFileVO vo = new ShareFileVO();
-        vo.setShareCode(shareCode);
-        vo.setExpireTime(expireTime);
-        vo.setHasPassword(password != null && !password.isEmpty());
-        vo.setFileId(file.getId());
-        vo.setFilename(file.getFilename());
-        vo.setFileSize(file.getFileSize());
-        
-        return vo;
+        return shareMapper.toShareFileVO(shareRecord);
     }
 
     @Override
@@ -120,19 +102,7 @@ public class ShareServiceImpl implements ShareService {
         shareRecordRepository.incrementVisitCount(shareRecord.getId());
         
         // 返回分享信息
-        FileInfo file = shareRecord.getFile();
-        ShareFileVO vo = new ShareFileVO();
-        vo.setShareCode(shareCode);
-        vo.setExpireTime(shareRecord.getExpireTime());
-        vo.setHasPassword(shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty());
-        vo.setFileId(file.getId());
-        vo.setFilename(file.getFilename());
-        vo.setFileSize(file.getFileSize());
-        vo.setVisitCount(shareRecord.getVisitCount());
-        vo.setCreateTime(shareRecord.getCreateTime());
-        vo.setIsExpired(shareRecord.getIsExpired());
-        
-        return vo;
+        return shareMapper.toShareFileVO(shareRecord);
     }
 
     @Override
@@ -167,22 +137,9 @@ public class ShareServiceImpl implements ShareService {
         List<ShareRecord> shareRecords = shareRecordRepository.findByUserIdOrderByCreateTimeDesc(userId);
         
         // 转换为VO对象
-        return shareRecords.stream().map(share -> {
-            ShareFileVO vo = new ShareFileVO();
-            FileInfo file = share.getFile();
-            
-            vo.setShareCode(share.getShareCode());
-            vo.setExpireTime(share.getExpireTime());
-            vo.setHasPassword(share.getPassword() != null && !share.getPassword().isEmpty());
-            vo.setFileId(file.getId());
-            vo.setFilename(file.getFilename());
-            vo.setFileSize(file.getFileSize());
-            vo.setCreateTime(share.getCreateTime());
-            vo.setVisitCount(share.getVisitCount());
-            vo.setIsExpired(share.getIsExpired());
-            
-            return vo;
-        }).collect(Collectors.toList());
+        return shareRecords.stream()
+                .map(shareMapper::toShareFileVO)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -260,17 +217,6 @@ public class ShareServiceImpl implements ShareService {
     }
 
     private ShareFileVO buildShareFileVO(ShareRecord shareRecord) {
-        FileInfo file = shareRecord.getFile();
-        ShareFileVO vo = new ShareFileVO();
-        vo.setShareCode(shareRecord.getShareCode());
-        vo.setExpireTime(shareRecord.getExpireTime());
-        vo.setHasPassword(shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty());
-        vo.setFileId(file.getId());
-        vo.setFilename(file.getFilename());
-        vo.setFileSize(file.getFileSize());
-        vo.setVisitCount(shareRecord.getVisitCount());
-        vo.setCreateTime(shareRecord.getCreateTime());
-        vo.setIsExpired(shareRecord.getIsExpired());
-        return vo;
+        return shareMapper.toShareFileVO(shareRecord);
     }
 } 

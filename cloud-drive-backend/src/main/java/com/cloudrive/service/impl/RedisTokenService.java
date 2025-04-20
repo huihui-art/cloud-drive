@@ -5,7 +5,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.cloudrive.service.TokenService;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 @Service
 public class RedisTokenService implements TokenService {
@@ -15,7 +15,7 @@ public class RedisTokenService implements TokenService {
     @Override
     public String storeToken(String key, String token, long expireTime) {
         RBucket<String> bucket = redissonClient.getBucket(key);
-        bucket.set(token, expireTime, TimeUnit.SECONDS);
+        bucket.set(token, Duration.ofSeconds(expireTime));
         return token;
     }
 
@@ -33,7 +33,7 @@ public class RedisTokenService implements TokenService {
     public void extendTokenExpire(String key, long expireTime) {
         RBucket<String> bucket = redissonClient.getBucket(key);
         if (bucket.get() != null) {
-            bucket.expire(expireTime, TimeUnit.SECONDS);
+            bucket.expire(Duration.ofSeconds(expireTime));
         }
     }
 

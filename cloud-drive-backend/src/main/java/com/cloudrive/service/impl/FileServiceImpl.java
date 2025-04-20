@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.cloudrive.common.exception.BusinessException;
+import com.cloudrive.mapper.FileMapper;
 import com.cloudrive.model.entity.FileInfo;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.FileListVO;
@@ -35,6 +36,9 @@ public class FileServiceImpl implements FileService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private FileMapper fileMapper;
 
     @Override
     @Transactional
@@ -112,20 +116,9 @@ public class FileServiceImpl implements FileService {
         }
         
         // 转换为VO
-        return fileInfos.stream().map(fileInfo -> {
-            FileListVO vo = new FileListVO();
-            vo.setId(fileInfo.getId());
-            vo.setFilename(fileInfo.getFilename());
-            vo.setOriginalFilename(fileInfo.getOriginalFilename());
-            vo.setPath(fileInfo.getPath());
-            vo.setFileSize(fileInfo.getFileSize());
-            vo.setFileType(fileInfo.getFileType());
-            vo.setParentId(fileInfo.getParentId());
-            vo.setIsFolder(fileInfo.getIsFolder());
-            vo.setCreatedAt(fileInfo.getCreatedAt());
-            vo.setUpdatedAt(fileInfo.getUpdatedAt());
-            return vo;
-        }).collect(Collectors.toList());
+        return fileInfos.stream()
+                .map(fileMapper::toFileListVO)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -197,20 +190,9 @@ public class FileServiceImpl implements FileService {
         List<FileInfo> fileInfos = fileInfoRepository.searchByFilename(userId, keyword);
         
         // 转换为VO
-        return fileInfos.stream().map(fileInfo -> {
-            FileListVO vo = new FileListVO();
-            vo.setId(fileInfo.getId());
-            vo.setFilename(fileInfo.getFilename());
-            vo.setOriginalFilename(fileInfo.getOriginalFilename());
-            vo.setPath(fileInfo.getPath());
-            vo.setFileSize(fileInfo.getFileSize());
-            vo.setFileType(fileInfo.getFileType());
-            vo.setParentId(fileInfo.getParentId());
-            vo.setIsFolder(fileInfo.getIsFolder());
-            vo.setCreatedAt(fileInfo.getCreatedAt());
-            vo.setUpdatedAt(fileInfo.getUpdatedAt());
-            return vo;
-        }).collect(Collectors.toList());
+        return fileInfos.stream()
+                .map(fileMapper::toFileListVO)
+                .collect(Collectors.toList());
     }
 
     @Override
