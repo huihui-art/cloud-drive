@@ -97,4 +97,90 @@ export const cancelShare = async (shareCode: string): Promise<void> => {
   return request<void>(`${API_BASE_URL}/shares/${shareCode}`, {
     method: "DELETE",
   });
+};
+
+export interface ShareAccessResponse {
+  code: number;
+  message: string;
+  data: {
+    shareCode: string;
+    expireTime: string;
+    hasPassword: boolean;
+    fileId: number;
+    filename: string;
+    fileSize: number;
+    createTime: string;
+    visitCount: number;
+    isExpired: boolean;
+    token?: string;
+  };
+}
+
+export const accessShareWithToken = async (shareCode: string, token: string): Promise<ShareAccessResponse> => {
+  console.log('Accessing share with token');
+  const response = await fetch(`${API_BASE_URL}/shares/${shareCode}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": token ? `${shareCode}:${token}` : ''
+    },
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  console.log('Access response:', data);
+  return data;
+};
+
+export const accessShareWithPassword = async (shareCode: string, password: string): Promise<ShareAccessResponse> => {
+  console.log('Accessing share with password');
+  const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/verification`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  console.log('Access response:', data);
+  return data;
+};
+
+export const downloadSharedFile = async (shareCode: string, token: string, originalFilename: string): Promise<void> => {
+  try {
+    console.log('Downloading file with shareCode:', shareCode);
+    const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/download`, {
+      method: "GET",
+      credentials: 'include'
+    });
+
+    if (!response.ok) {
+      throw new Error(`下载失败: ${response.status} ${response.statusText}`);
+    }
+
+    const blob = await response.blob();
+    console.log('File blob received:', blob);
+
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = originalFilename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  } catch (error) {
+    console.error('Download error:', error);
+    throw error;
+  }
 }; 

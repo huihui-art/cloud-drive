@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-route
 import LoginPage from './pages/LoginPage';
 import FilesPage from './pages/FilesPage';
 import SharedFilesPage from './pages/SharedFilesPage';
+import ShareAccessPage from './pages/ShareAccessPage';
 import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 import './App.css';
@@ -19,7 +20,7 @@ const AppContent = () => {
     
     // 检查是否有 token
     const token = localStorage.getItem('token');
-    if (!token && window.location.pathname !== '/login') {
+    if (!token && window.location.pathname !== '/login' && !window.location.pathname.startsWith('/share/')) {
       navigate('/login', { replace: true });
     }
   }, [navigate]);
@@ -27,6 +28,7 @@ const AppContent = () => {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/share/:shareCode" element={<ShareAccessPage />} />
       <Route
         path="/files"
         element={

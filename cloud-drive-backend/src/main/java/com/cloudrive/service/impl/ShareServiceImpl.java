@@ -19,7 +19,11 @@ import com.cloudrive.repository.FileInfoRepository;
 import com.cloudrive.repository.ShareRecordRepository;
 import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.ShareService;
+import com.cloudrive.service.ShareTokenService;
+
 import cn.dev33.satoken.stp.StpUtil;
+import org.redisson.api.RBucket;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 文件分享服务实现类
@@ -39,7 +43,13 @@ public class ShareServiceImpl implements ShareService {
     @Autowired
     private RedissonClient redissonClient;
 
+
+    @Autowired
+    private ShareTokenService shareTokenService;
+
     private static final String SHARE_QUEUE = "share:expire:queue";
+    private static final String TOKEN_PREFIX = "share_token:";
+    private static final long TOKEN_EXPIRE_TIME = 24 * 60 * 60; // 24小时
 
     @Override
     @Transactional
@@ -118,6 +128,9 @@ public class ShareServiceImpl implements ShareService {
         vo.setFileId(file.getId());
         vo.setFilename(file.getFilename());
         vo.setFileSize(file.getFileSize());
+        vo.setVisitCount(shareRecord.getVisitCount());
+        vo.setCreateTime(shareRecord.getCreateTime());
+        vo.setIsExpired(shareRecord.getIsExpired());
         
         return vo;
     }
@@ -194,6 +207,36 @@ public class ShareServiceImpl implements ShareService {
         
         // 删除分享记录
         shareRecordRepository.delete(shareRecord);
+        
+        // 删除token
+        shareTokenService.deleteShareToken(shareCode);
+    }
+
+    @Override
+    public String generateShareToken(String shareCode, String password) {
+        ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
+                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+        shareTokenService.validateShare(shareRecord, password);
+        return shareTokenService.generateAndStoreToken(shareCode);
+    }
+
+    @Override
+    public boolean validateShareToken(String shareCode, String token) {
+        return shareTokenService.validateShareToken(shareCode, token);
+    }
+
+    @Override
+    public ShareFileVO accessShareByToken(String shareCode, String token) {
+        if (!validateShareToken(shareCode, token)) {
+            throw new BusinessException("无效的访问令牌");
+        }
+        
+        ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
+                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+        shareRecord.setVisitCount(shareRecord.getVisitCount() + 1);
+        shareRecordRepository.save(shareRecord);
+        
+        return buildShareFileVO(shareRecord);
     }
 
     private String generateShareCode() {
@@ -214,5 +257,20 @@ public class ShareServiceImpl implements ShareService {
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    private ShareFileVO buildShareFileVO(ShareRecord shareRecord) {
+        FileInfo file = shareRecord.getFile();
+        ShareFileVO vo = new ShareFileVO();
+        vo.setShareCode(shareRecord.getShareCode());
+        vo.setExpireTime(shareRecord.getExpireTime());
+        vo.setHasPassword(shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty());
+        vo.setFileId(file.getId());
+        vo.setFilename(file.getFilename());
+        vo.setFileSize(file.getFileSize());
+        vo.setVisitCount(shareRecord.getVisitCount());
+        vo.setCreateTime(shareRecord.getCreateTime());
+        vo.setIsExpired(shareRecord.getIsExpired());
+        return vo;
     }
 } 

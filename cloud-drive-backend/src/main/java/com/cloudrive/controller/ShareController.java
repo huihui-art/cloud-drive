@@ -3,14 +3,17 @@ package com.cloudrive.controller;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.cloudrive.common.annotation.RateLimit;
 import com.cloudrive.common.annotation.RateLimit.Dimension;
@@ -19,6 +22,13 @@ import com.cloudrive.model.dto.ShareAccessDTO;
 import com.cloudrive.model.dto.ShareCreateDTO;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.service.ShareService;
+import com.esotericsoftware.minlog.Log;
+
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import com.cloudrive.common.exception.BusinessException;
 
 /**
  * 分享管理
@@ -55,21 +65,67 @@ public class ShareController {
     }
 
     /**
-     * 获取分享详情
+     * 验证分享密码并获取访问令牌
      */
-    @GetMapping("/{shareCode}")
-    // 限制IP访问频率
-    @RateLimit(dimensions = {Dimension.IP}, permitsPerSecond = 10.0, timeout = 1000)
-    public Result<ShareFileVO> getShare(@PathVariable String shareCode,@RequestParam(required = false) String password) {
-        ShareFileVO shareFile = shareService.accessShare(shareCode, password);
+    @PostMapping("/{shareCode}/verification")
+    public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @RequestBody ShareAccessDTO dto) {
+        // 验证密码并获取分享信息
+        ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
+        
+        // 生成访问令牌
+        String token = shareService.generateShareToken(shareCode, dto.getPassword());
+        
+        // 创建分享特定的Cookie
+        HttpServletResponse response = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getResponse();
+        ResponseCookie cookie = ResponseCookie.from("share_token_" + shareCode, token)
+                .secure(true)
+                .path("/")
+                .maxAge(24 * 60 * 60) // 24小时
+                .build();
+        
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        
         return Result.success(shareFile);
     }
 
     /**
-     * 验证分享密码
+     * 访问分享文件
      */
-    @PostMapping("/{shareCode}/verification")
-    public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @RequestBody ShareAccessDTO dto) {
+    @PostMapping("/{shareCode}")
+    @RateLimit(dimensions = {Dimension.IP}, permitsPerSecond = 10.0, timeout = 1000)
+    public Result<ShareFileVO> getShare(@PathVariable String shareCode, @RequestBody(required = false) ShareAccessDTO dto) {
+        // 从Cookie中获取令牌
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
+        Cookie[] cookies = request.getCookies();
+        String token = null;
+        System.out.println("cookies: " + cookies);
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                System.out.println("cookie: " + cookie.getName() + " " + cookie.getValue());
+                if (("share_token"+"_"+shareCode).equals(cookie.getName())) {
+                    token = cookie.getValue();
+                    System.out.println(
+                        "token: " + token
+                    );
+                    break;
+                }
+            }
+        }
+        
+        // 如果有令牌，尝试使用令牌访问
+        if (token != null) {
+            try {
+                ShareFileVO shareFile = shareService.accessShareByToken(shareCode, token);
+                return Result.success(shareFile);
+            } catch (BusinessException e) {
+                // 令牌无效，继续使用密码验证
+            }
+        }
+        
+        // 使用密码验证
+        if (dto == null || dto.getPassword() == null) {
+            throw new BusinessException("请提供访问密码");
+        }
         ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
         return Result.success(shareFile);
     }

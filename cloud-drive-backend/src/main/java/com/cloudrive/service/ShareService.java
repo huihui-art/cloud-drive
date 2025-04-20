@@ -20,6 +20,21 @@ public interface ShareService {
     ShareFileVO accessShare(String shareCode, String password);
 
     /**
+     * 通过令牌访问分享文件
+     */
+    ShareFileVO accessShareByToken(String shareCode, String token);
+
+    /**
+     * 生成分享访问令牌
+     */
+    String generateShareToken(String shareCode, String password);
+
+    /**
+     * 验证分享令牌
+     */
+    boolean validateShareToken(String shareCode, String token);
+
+    /**
      * 检查分享是否过期
      */
     boolean isShareExpired(String shareCode);
