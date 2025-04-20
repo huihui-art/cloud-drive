@@ -1,21 +1,30 @@
 package com.cloudrive.service.impl;
 
-import com.aliyun.oss.OSS;
-import com.aliyun.oss.OSSClientBuilder;
-import com.cloudrive.config.properties.OssProperties;
-import com.cloudrive.service.StorageService;
+import java.io.IOException;
+import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.util.UUID;
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSClientBuilder;
+import com.aliyun.oss.model.OSSObject;
+import com.cloudrive.config.properties.OssProperties;
+import com.cloudrive.service.StorageService;
 
 /**
- * 阿里云OSS存储服务实现类
+ * OSS存储服务实现类
  */
 @Service
 public class OssStorageServiceImpl implements StorageService {
+
+    private static final String SLASH = "/";
+    private static final String FILE_NOT_FOUND = "文件不存在";
+    private static final String UPLOAD_FAILED = "文件上传失败";
+    private static final String DOWNLOAD_FAILED = "文件下载失败";
+    private static final String DELETE_FAILED = "文件删除失败";
+    private static final String OSS_DISABLED = "OSS存储服务未启用";
 
     private final OssProperties ossProperties;
 
@@ -27,65 +36,81 @@ public class OssStorageServiceImpl implements StorageService {
     @Override
     public String uploadFile(MultipartFile file, String path) throws IOException {
         if (!ossProperties.getEnabled()) {
-            throw new IllegalStateException("OSS storage is not enabled");
+            throw new IllegalStateException(OSS_DISABLED);
         }
 
-        // 生成文件名
-        String originalFilename = file.getOriginalFilename();
-        String extension = originalFilename.substring(originalFilename.lastIndexOf("."));
-        String fileName = UUID.randomUUID().toString() + extension;
-        String objectName = path + "/" + fileName;
-
-        // 创建OSSClient实例
-        OSS ossClient = new OSSClientBuilder().build(
-                "https://" + ossProperties.getEndpoint(),
-                ossProperties.getAccessKeyId(),
-                ossProperties.getAccessKeySecret()
-        );
-
+        String fileName = generateUniqueFileName();
+        String objectName = buildObjectName(path, fileName);
+        
+        OSS ossClient = null;
         try {
+            ossClient = getOssClient();
+            ossClient.putObject(ossProperties.getBucketName(), objectName, file.getInputStream());
             return objectName;
+        } catch (Exception e) {
+            throw new IOException(UPLOAD_FAILED, e);
         } finally {
-            // 关闭OSSClient
-            ossClient.shutdown();
-        }
-    }
-
-    @Override
-    public void deleteFile(String path) throws IOException {
-        if (!ossProperties.getEnabled()) {
-            throw new IllegalStateException("OSS storage is not enabled");
-        }
-
-        OSS ossClient = new OSSClientBuilder().build(
-                "https://" + ossProperties.getEndpoint(),
-                ossProperties.getAccessKeyId(),
-                ossProperties.getAccessKeySecret()
-        );
-
-        try {
-            ossClient.deleteObject(ossProperties.getBucketName(), path);
-        } finally {
-            ossClient.shutdown();
+            if (ossClient != null) {
+                ossClient.shutdown();
+            }
         }
     }
 
     @Override
     public byte[] downloadFile(String path) throws IOException {
         if (!ossProperties.getEnabled()) {
-            throw new IllegalStateException("OSS storage is not enabled");
+            throw new IllegalStateException(OSS_DISABLED);
         }
 
-        OSS ossClient = new OSSClientBuilder().build(
-                "https://" + ossProperties.getEndpoint(),
-                ossProperties.getAccessKeyId(),
-                ossProperties.getAccessKeySecret()
-        );
-
+        OSS ossClient = null;
         try {
-            return ossClient.getObject(ossProperties.getBucketName(), path).getObjectContent().readAllBytes();
+            ossClient = getOssClient();
+            OSSObject ossObject = ossClient.getObject(ossProperties.getBucketName(), path);
+            if (ossObject == null) {
+                throw new IOException(FILE_NOT_FOUND);
+            }
+            return ossObject.getObjectContent().readAllBytes();
+        } catch (Exception e) {
+            throw new IOException(DOWNLOAD_FAILED, e);
         } finally {
-            ossClient.shutdown();
+            if (ossClient != null) {
+                ossClient.shutdown();
+            }
         }
+    }
+
+    @Override
+    public void deleteFile(String path) throws IOException {
+        if (!ossProperties.getEnabled()) {
+            throw new IllegalStateException(OSS_DISABLED);
+        }
+
+        OSS ossClient = null;
+        try {
+            ossClient = getOssClient();
+            ossClient.deleteObject(ossProperties.getBucketName(), path);
+        } catch (Exception e) {
+            throw new IOException(DELETE_FAILED, e);
+        } finally {
+            if (ossClient != null) {
+                ossClient.shutdown();
+            }
+        }
+    }
+
+    private OSS getOssClient() {
+        return new OSSClientBuilder().build(
+            "https://" + ossProperties.getEndpoint(),
+            ossProperties.getAccessKeyId(),
+            ossProperties.getAccessKeySecret()
+        );
+    }
+
+    private String generateUniqueFileName() {
+        return UUID.randomUUID().toString().replace("-", "");
+    }
+
+    private String buildObjectName(String path, String fileName) {
+        return path.endsWith(SLASH) ? path + fileName : path + SLASH + fileName;
     }
 } 

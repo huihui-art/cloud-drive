@@ -2,6 +2,8 @@ package com.cloudrive.controller;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -22,8 +24,6 @@ import com.cloudrive.model.dto.ShareAccessDTO;
 import com.cloudrive.model.dto.ShareCreateDTO;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.service.ShareService;
-import com.esotericsoftware.minlog.Log;
-
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,6 +36,8 @@ import com.cloudrive.common.exception.BusinessException;
 @RestController
 @RequestMapping("/api/shares")
 public class ShareController {
+
+    private static final Logger logger = LoggerFactory.getLogger(ShareController.class);
 
     @Autowired
     private ShareService shareService;
@@ -85,6 +87,7 @@ public class ShareController {
         
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         
+        logger.debug("Generated token for share code {}: {}", shareCode, token);
         return Result.success(shareFile);
     }
 
@@ -98,22 +101,18 @@ public class ShareController {
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
         Cookie[] cookies = request.getCookies();
         String token = null;
-        System.out.println("cookies: " + cookies);
         if (cookies != null) {
             for (Cookie cookie : cookies) {
-                System.out.println("cookie: " + cookie.getName() + " " + cookie.getValue());
                 if (("share_token"+"_"+shareCode).equals(cookie.getName())) {
                     token = cookie.getValue();
-                    System.out.println(
-                        "token: " + token
-                    );
                     break;
                 }
             }
         }
         
         // 如果有令牌，尝试使用令牌访问
-        if (token != null) {
+        if (token != null && shareService.validateShareToken(shareCode, token)) {
+            logger.debug("Valid token found for share code: {}", shareCode);
             try {
                 ShareFileVO shareFile = shareService.accessShareByToken(shareCode, token);
                 return Result.success(shareFile);

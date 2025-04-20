@@ -19,8 +19,9 @@ import com.cloudrive.repository.FileInfoRepository;
 import com.cloudrive.repository.ShareRecordRepository;
 import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.ShareService;
-import com.cloudrive.service.ShareTokenService;
+import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.mapper.ShareMapper;
+import com.cloudrive.constant.ShareConstants;
 
 import cn.dev33.satoken.stp.StpUtil;
 
@@ -42,14 +43,12 @@ public class ShareServiceImpl implements ShareService {
     @Autowired
     private RedissonClient redissonClient;
 
-
     @Autowired
-    private ShareTokenService shareTokenService;
+    private ShareTokenRedis shareTokenRedis;
 
     @Autowired
     private ShareMapper shareMapper;
 
-    private static final String SHARE_QUEUE = "share:expire:queue";
     @Override
     @Transactional
     public ShareFileVO createShare(Long fileId, LocalDateTime expireTime, String password) {
@@ -158,7 +157,7 @@ public class ShareServiceImpl implements ShareService {
         }
         
         // 从延时队列中移除
-        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(SHARE_QUEUE);
+        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(ShareConstants.Redis.SHARE_QUEUE);
         RDelayedQueue<Long> delayedQueue = redissonClient.getDelayedQueue(blockingQueue);
         delayedQueue.remove(shareRecord.getId());
         
@@ -166,20 +165,27 @@ public class ShareServiceImpl implements ShareService {
         shareRecordRepository.delete(shareRecord);
         
         // 删除token
-        shareTokenService.deleteShareToken(shareCode);
+        shareTokenRedis.deleteToken(shareCode);
     }
 
     @Override
     public String generateShareToken(String shareCode, String password) {
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
                 .orElseThrow(() -> new BusinessException("分享链接不存在"));
-        shareTokenService.validateShare(shareRecord, password);
-        return shareTokenService.generateAndStoreToken(shareCode);
+        
+        // 验证密码
+        if (shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty()) {
+            if (password == null || !shareRecord.getPassword().equals(password)) {
+                throw new BusinessException("密码错误");
+            }
+        }
+        
+        return shareTokenRedis.generateAndStoreToken(shareCode);
     }
 
     @Override
     public boolean validateShareToken(String shareCode, String token) {
-        return shareTokenService.validateShareToken(shareCode, token);
+        return shareTokenRedis.validateToken(shareCode, token);
     }
 
     @Override
@@ -193,7 +199,7 @@ public class ShareServiceImpl implements ShareService {
         shareRecord.setVisitCount(shareRecord.getVisitCount() + 1);
         shareRecordRepository.save(shareRecord);
         
-        return buildShareFileVO(shareRecord);
+        return shareMapper.toShareFileVO(shareRecord);
     }
 
     private String generateShareCode() {
@@ -201,7 +207,7 @@ public class ShareServiceImpl implements ShareService {
     }
 
     private void addToDelayedQueue(Long shareId, LocalDateTime expireTime) {
-        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(SHARE_QUEUE);
+        RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(ShareConstants.Redis.SHARE_QUEUE);
         RDelayedQueue<Long> delayedQueue = redissonClient.getDelayedQueue(blockingQueue);
         
         long delay = expireTime.toEpochSecond(java.time.ZoneOffset.UTC) - 
@@ -214,9 +220,5 @@ public class ShareServiceImpl implements ShareService {
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-    }
-
-    private ShareFileVO buildShareFileVO(ShareRecord shareRecord) {
-        return shareMapper.toShareFileVO(shareRecord);
     }
 } 
