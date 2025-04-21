@@ -2,7 +2,6 @@ package com.cloudrive.mapper;
 
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
 import com.cloudrive.model.entity.ShareRecord;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.model.entity.FileInfo;

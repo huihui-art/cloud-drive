@@ -7,14 +7,14 @@ import {
   TextField,
   Button,
   CircularProgress,
-  Alert,
   List,
   ListItem,
   ListItemText,
   Divider,
 } from '@mui/material';
-import { accessShareWithPassword, accessShareWithToken, downloadSharedFile, ShareAccessResponse } from '../services/fileApi';
+import { accessShareWithPassword, accessShareWithToken, ShareAccessResponse, downloadSharedFile } from '../services/fileApi';
 import { formatFileSize, formatDate } from '../utils/formatters';
+import NotificationAlert from '../components/NotificationAlert';
 
 const ShareAccessPage: React.FC = () => {
   const { shareCode } = useParams<{ shareCode: string }>();
@@ -23,6 +23,7 @@ const ShareAccessPage: React.FC = () => {
   const [fileInfo, setFileInfo] = useState<ShareAccessResponse['data'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [showPasswordInput, setShowPasswordInput] = useState(false);
   const isMountedRef = useRef(false);
@@ -30,20 +31,34 @@ const ShareAccessPage: React.FC = () => {
 
   // 获取指定分享的 token
   const getShareToken = (code: string): string => {
-    const cookie = document.cookie
-      .split('; ')
-      .find(row => row.startsWith(`share_token_${code} `));
-    return cookie ? cookie.split(' ')[1] : '';
+    const cookies = document.cookie.split('; ');
+    console.log('All cookies:', cookies);
+    
+    // 查找匹配的 cookie
+    const cookie = cookies.find(c => {
+      const [name] = c.split('=');
+      return name === `share_token_${code}`;
+    });
+    
+    if (!cookie) {
+      console.log('No matching cookie found');
+      return '';
+    }
+    
+    // 提取 token 值（格式：share_token_xxx=token）
+    const token = cookie.split('=')[1];
+    console.log('Extracted token:', token);
+    return token;
   };
 
   // 设置指定分享的 token
   const setShareToken = (code: string, token: string) => {
-    document.cookie = `share_token_${code} ${code}:${token}; path=/; max-age=86400`; // 24小时过期
+    document.cookie = `share_token_${code}=${token}; path=/; max-age=86400`; // 24小时过期
   };
 
   // 清除指定分享的 token
   const clearShareToken = (code: string) => {
-    document.cookie = `share_token_${code} ; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
+    document.cookie = `share_token_${code}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
   };
 
   useEffect(() => {
@@ -77,6 +92,11 @@ const ShareAccessPage: React.FC = () => {
       if (response.code === 200) {
         setFileInfo(response.data);
         setShowPasswordInput(false);
+        // 如果响应中有新的 token，更新 cookie
+        if (response.data.token) {
+          console.log('Updating token for share:', shareCode, 'new token:', response.data.token);
+          setShareToken(shareCode!, response.data.token);
+        }
       } else {
         // 任何非 200 的响应都显示密码输入框，并清除对应的 token
         clearShareToken(shareCode!);
@@ -126,7 +146,6 @@ const ShareAccessPage: React.FC = () => {
 
   const handleDownload = async () => {
     if (!fileInfo) {
-      console.error('Download failed: missing fileInfo');
       setError('下载失败：缺少必要信息');
       return;
     }
@@ -135,14 +154,21 @@ const ShareAccessPage: React.FC = () => {
       setLoading(true);
       setError(null);
       console.log('Starting download');
-      await downloadSharedFile(shareCode!, '', fileInfo.filename);
+
+      // 获取分享 token
+      const token = getShareToken(shareCode!);
+      console.log('Token for download:', token);
+      if (!token) {
+        setError('下载失败：缺少访问令牌');
+        return;
+      }
+
+      await downloadSharedFile(shareCode!, token, fileInfo.filename);
+      setSuccess('文件下载成功');
+
     } catch (err) {
       console.error('Download error:', err);
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('下载失败');
-      }
+      setError(err instanceof Error ? err.message : '下载失败');
     } finally {
       setLoading(false);
     }
@@ -156,18 +182,14 @@ const ShareAccessPage: React.FC = () => {
     );
   }
 
-  if (error && !showPasswordInput) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <Alert severity="error">{error}</Alert>
-      </Box>
-    );
-  }
-
   if (!fileInfo && !showPasswordInput) {
     return (
       <Box sx={{ p: 3 }}>
-        <Alert severity="error">文件不存在或已被删除</Alert>
+        <NotificationAlert
+          error="文件不存在或已被删除"
+          success={null}
+          clearError={() => setError(null)}
+        />
       </Box>
     );
   }
@@ -177,6 +199,12 @@ const ShareAccessPage: React.FC = () => {
       <Typography variant="h5" component="h2" gutterBottom>
         分享文件访问
       </Typography>
+
+      <NotificationAlert
+        error={error}
+        success={success}
+        clearError={() => setError(null)}
+      />
 
       <Paper sx={{ p: 3, maxWidth: 600, mx: 'auto' }}>
         {showPasswordInput ? (

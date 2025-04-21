@@ -22,8 +22,9 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/api/user/login", 
                         "/api/user/register",
                         // 分享相关
-                        "/api/shares/{shareCode}",
-                        "/api/shares/{shareCode}/verification"
+                        "/api/shares/*",
+                        "/api/shares/*/verification",
+                        "/api/shares/*/content"
                     )
                     .check(r -> StpUtil.checkLogin());
         })).addPathPatterns("/**");

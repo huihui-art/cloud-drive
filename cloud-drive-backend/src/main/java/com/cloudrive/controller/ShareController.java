@@ -1,11 +1,15 @@
 package com.cloudrive.controller;
 
 import java.util.List;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -91,6 +95,8 @@ public class ShareController {
         return Result.success(shareFile);
     }
 
+
+
     /**
      * 访问分享文件
      */
@@ -99,16 +105,7 @@ public class ShareController {
     public Result<ShareFileVO> getShare(@PathVariable String shareCode, @RequestBody(required = false) ShareAccessDTO dto) {
         // 从Cookie中获取令牌
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
-        Cookie[] cookies = request.getCookies();
-        String token = null;
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (("share_token"+"_"+shareCode).equals(cookie.getName())) {
-                    token = cookie.getValue();
-                    break;
-                }
-            }
-        }
+        String token = extractTokenFromCookies(shareCode, request);
         
         // 如果有令牌，尝试使用令牌访问
         if (token != null && shareService.validateShareToken(shareCode, token)) {
@@ -136,5 +133,90 @@ public class ShareController {
     public Result<Void> cancelShare(@PathVariable String shareCode) {
         shareService.cancelShare(shareCode);
         return Result.success();
+    }
+
+    /**
+     * 下载分享文件
+     */
+    @GetMapping("/{shareCode}/content")
+    public ResponseEntity<byte[]> downloadSharedFile(
+            @PathVariable String shareCode) throws IOException {
+        logger.info("Received download request for share code: {}", shareCode);
+        
+        try {
+            // 从Cookie中获取令牌
+            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attributes == null) {
+                logger.error("Request attributes are null");
+                throw new BusinessException("无法获取请求上下文");
+            }
+            
+            HttpServletRequest request = attributes.getRequest();
+            if (request == null) {
+                logger.error("Request is null");
+                throw new BusinessException("无法获取请求对象");
+            }
+            
+            logger.debug("Request URL: {}", request.getRequestURL());
+            logger.debug("Request method: {}", request.getMethod());
+            
+            String token = extractTokenFromCookies(shareCode, request);
+            logger.debug("Download Token: {}", token);
+            
+            if (token == null) {
+                logger.warn("No token found for share code: {}", shareCode);
+                throw new BusinessException("无效的访问令牌");
+            }
+
+            // 获取文件内容
+            byte[] fileContent = shareService.downloadSharedFile(shareCode, token);
+            
+            // 获取文件名
+            String filename = shareService.getFilename(shareCode);
+            
+            // 设置响应头
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDispositionFormData("attachment", filename);
+            headers.setContentLength(fileContent.length);
+            
+            logger.info("Successfully prepared file download: filename={}, size={} bytes", filename, fileContent.length);
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(fileContent);
+        } catch (Exception e) {
+            logger.error("Error in downloadSharedFile: {}", e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    private String extractTokenFromCookies(String shareCode, HttpServletRequest request) {
+        logger.debug("Extracting token from cookies for share code: {}", shareCode);
+        
+        if (shareCode == null || request == null) {
+            logger.warn("Invalid parameters: shareCode={}, request={}", shareCode, request);
+            return null;
+        }
+        
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            logger.debug("No cookies found in request");
+            return null;
+        }
+        
+        String cookieName = "share_token_" + shareCode;
+        logger.debug("Looking for cookie: {}", cookieName);
+        
+        for (Cookie cookie : cookies) {
+            logger.debug("Found cookie: name={}, value={}", cookie.getName(), cookie.getValue());
+            if (cookieName.equals(cookie.getName())) {
+                String token = cookie.getValue();
+                logger.debug("Found token: {}", token);
+                return token;
+            }
+        }
+        
+        logger.debug("Token cookie not found");
+        return null;
     }
 }

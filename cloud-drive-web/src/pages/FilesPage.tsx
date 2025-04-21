@@ -56,13 +56,14 @@ const FilesPage: React.FC = () => {
   }, [renameFile, fileToRename, closeRenameDialog, showSuccess]);
 
   const handleShareConfirm = useCallback(async (expireTime: string, password?: string) => {
-    if (!fileToShare) return;
+    if (!fileToShare) return null;
     const result = await shareFile(fileToShare.id, expireTime, password);
     if (result) {
       showSuccess(`文件分享成功${password ? '，密码：' + password : ''}`);
+      return { shareCode: result.shareCode };
     }
-    closeShareDialog();
-  }, [shareFile, fileToShare, closeShareDialog, showSuccess]);
+    return null;
+  }, [shareFile, fileToShare, showSuccess]);
 
   const handleUploadWrapper = useCallback(async (file: File) => {
     const success = await uploadFile(file);

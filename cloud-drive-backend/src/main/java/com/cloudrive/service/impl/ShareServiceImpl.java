@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.redisson.api.RBlockingQueue;
-import org.redisson.api.RDelayedQueue;
-import org.redisson.api.RedissonClient;
+import java.io.IOException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,8 +21,8 @@ import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.ShareService;
 import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.mapper.ShareMapper;
-import com.cloudrive.constant.ShareConstants;
 import com.cloudrive.redis.ShareQueueRedis;
+import com.cloudrive.service.FileService;
 
 import cn.dev33.satoken.stp.StpUtil;
 
@@ -31,6 +31,8 @@ import cn.dev33.satoken.stp.StpUtil;
  */
 @Service
 public class ShareServiceImpl implements ShareService {
+
+    private static final Logger logger = LoggerFactory.getLogger(ShareServiceImpl.class);
 
     @Autowired
     private ShareRecordRepository shareRecordRepository;
@@ -49,6 +51,9 @@ public class ShareServiceImpl implements ShareService {
 
     @Autowired
     private ShareQueueRedis shareQueueRedis;
+
+    @Autowired
+    private FileService fileService;
 
     @Override
     @Transactional
@@ -201,6 +206,46 @@ public class ShareServiceImpl implements ShareService {
         return shareMapper.toShareFileVO(shareRecord);
     }
 
+    @Override
+    public byte[] downloadSharedFile(String shareCode, String token) throws IOException {
+        // 验证token
+        if (!validateShareToken(shareCode, token)) {
+            logger.debug("Invalid token for share code: {}", shareCode);
+            throw new BusinessException("无效的访问令牌");
+        }
+
+        // 获取分享记录
+        ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
+                .orElseThrow(() -> new BusinessException("分享不存在"));
+
+        // 获取文件信息
+        FileInfo fileInfo = shareRecord.getFile();
+        if (fileInfo == null) {
+            throw new BusinessException("文件不存在");
+        }
+
+        logger.debug("Downloading shared file: id={}, path={}", fileInfo.getId(), fileInfo.getPath());
+        
+        // 使用getFileContent获取文件内容
+        byte[] content = fileService.getFileContent(fileInfo.getId());
+        logger.debug("File content size: {} bytes", content.length);
+        
+        return content;
+    }
+
+    @Override
+    public String getFilename(String shareCode) {
+        ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
+                .orElseThrow(() -> new RuntimeException("分享不存在"));
+
+        FileInfo fileInfo = shareRecord.getFile();
+        if (fileInfo == null) {
+            throw new RuntimeException("文件不存在");
+        }
+
+        return fileInfo.getFilename();
+    }
+
     private String generateShareCode() {
         return UUID.randomUUID().toString().replace("-", "");
     }
@@ -212,6 +257,6 @@ public class ShareServiceImpl implements ShareService {
     private User getCurrentUser() {
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
         return userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BusinessException("当前用户不存在"));
     }
 } 

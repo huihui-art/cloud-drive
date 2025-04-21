@@ -3,6 +3,8 @@ package com.cloudrive.service.impl;
 import java.io.IOException;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,6 +29,7 @@ public class OssStorageServiceImpl implements StorageService {
     private static final String OSS_DISABLED = "OSS存储服务未启用";
 
     private final OssProperties ossProperties;
+    private static final Logger logger = LoggerFactory.getLogger(OssStorageServiceImpl.class);
 
     @Autowired
     public OssStorageServiceImpl(OssProperties ossProperties) {
@@ -36,6 +39,7 @@ public class OssStorageServiceImpl implements StorageService {
     @Override
     public String uploadFile(MultipartFile file, String path) throws IOException {
         if (!ossProperties.getEnabled()) {
+            logger.error("OSS storage is disabled");
             throw new IllegalStateException(OSS_DISABLED);
         }
 
@@ -48,6 +52,8 @@ public class OssStorageServiceImpl implements StorageService {
             ossClient.putObject(ossProperties.getBucketName(), objectName, file.getInputStream());
             return objectName;
         } catch (Exception e) {
+            logger.error("Failed to upload file to OSS: bucket={}, objectName={}, error={}", 
+                ossProperties.getBucketName(), objectName, e.getMessage());
             throw new IOException(UPLOAD_FAILED, e);
         } finally {
             if (ossClient != null) {
@@ -59,6 +65,7 @@ public class OssStorageServiceImpl implements StorageService {
     @Override
     public byte[] downloadFile(String path) throws IOException {
         if (!ossProperties.getEnabled()) {
+            logger.error("OSS storage is disabled");
             throw new IllegalStateException(OSS_DISABLED);
         }
 
@@ -67,10 +74,13 @@ public class OssStorageServiceImpl implements StorageService {
             ossClient = getOssClient();
             OSSObject ossObject = ossClient.getObject(ossProperties.getBucketName(), path);
             if (ossObject == null) {
+                logger.error("File not found in OSS: bucket={}, path={}", ossProperties.getBucketName(), path);
                 throw new IOException(FILE_NOT_FOUND);
             }
             return ossObject.getObjectContent().readAllBytes();
         } catch (Exception e) {
+            logger.error("Failed to download file from OSS: bucket={}, path={}, error={}", 
+                ossProperties.getBucketName(), path, e.getMessage());
             throw new IOException(DOWNLOAD_FAILED, e);
         } finally {
             if (ossClient != null) {

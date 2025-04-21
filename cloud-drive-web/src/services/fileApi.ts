@@ -159,9 +159,12 @@ export const accessShareWithPassword = async (shareCode: string, password: strin
 export const downloadSharedFile = async (shareCode: string, token: string, originalFilename: string): Promise<void> => {
   try {
     console.log('Downloading file with shareCode:', shareCode);
-    const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/download`, {
+    const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/content`, {
       method: "GET",
-      credentials: 'include'
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": token ? `${shareCode}:${token}` : ''
+      },
     });
 
     if (!response.ok) {

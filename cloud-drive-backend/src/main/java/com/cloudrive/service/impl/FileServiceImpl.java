@@ -1,10 +1,14 @@
 package com.cloudrive.service.impl;
 
 import java.io.IOException;
+import java.io.File;
+import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +31,8 @@ import cn.dev33.satoken.stp.StpUtil;
  */
 @Service
 public class FileServiceImpl implements FileService {
+
+    private static final Logger logger = LoggerFactory.getLogger(FileServiceImpl.class);
 
     @Autowired
     private StorageServiceFactory storageServiceFactory;
@@ -68,9 +74,7 @@ public class FileServiceImpl implements FileService {
     public byte[] downloadFile(Long fileId) throws IOException {
         User currentUser = getCurrentUser();
         FileInfo fileInfo = getAndValidateFile(fileId, currentUser);
-        
-        StorageService storageService = storageServiceFactory.getStorageService();
-        return storageService.downloadFile(fileInfo.getPath());
+        return retrieveFileContent(fileInfo);
     }
 
     @Override
@@ -135,6 +139,13 @@ public class FileServiceImpl implements FileService {
                 .getFilename();
     }
 
+    @Override
+    public byte[] getFileContent(Long fileId) throws IOException {
+        FileInfo fileInfo = fileInfoRepository.findById(fileId)
+                .orElseThrow(() -> new BusinessException("File not found"));
+        return retrieveFileContent(fileInfo);
+    }
+
     private User getCurrentUser() {
         Long userId = Long.valueOf(StpUtil.getLoginIdAsString());
         return userRepository.findById(userId)
@@ -156,6 +167,22 @@ public class FileServiceImpl implements FileService {
         long childCount = fileInfoRepository.countByParentIdAndIsDeletedFalse(folderId);
         if (childCount > 0) {
             throw new BusinessException(FOLDER_NOT_EMPTY);
+        }
+    }
+
+    private byte[] retrieveFileContent(FileInfo fileInfo) throws IOException {
+        if (fileInfo.getIsFolder()) {
+            throw new BusinessException("Cannot download folder");
+        }
+
+        String filePath = fileInfo.getPath();
+        StorageService storageService = storageServiceFactory.getStorageService();
+        
+        try {
+            return storageService.downloadFile(filePath);
+        } catch (IOException e) {
+            logger.error("Failed to download file: path={}, error={}", filePath, e.getMessage());
+            throw new BusinessException("文件下载失败: " + e.getMessage());
         }
     }
 } 

@@ -45,4 +45,13 @@ public interface FileService {
      * 获取文件名
      */
     String getFilename(Long fileId);
+
+    /**
+     * 获取文件内容
+     * @param fileId 文件ID
+     * @return 文件内容字节数组
+     * @throws IOException 如果读取文件时发生错误
+     */
+    byte[] getFileContent(Long fileId) throws IOException;
+
 } 

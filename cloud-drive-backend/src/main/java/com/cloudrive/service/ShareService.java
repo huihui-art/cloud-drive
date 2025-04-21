@@ -2,6 +2,7 @@ package com.cloudrive.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.io.IOException;
 
 import com.cloudrive.model.vo.ShareFileVO;
 
@@ -54,4 +55,20 @@ public interface ShareService {
      * @param shareCode 分享码
      */
     void cancelShare(String shareCode);
+
+    /**
+     * 下载分享文件
+     * @param shareCode 分享码
+     * @param token 访问令牌
+     * @return 文件内容
+     * @throws IOException 如果文件读取失败
+     */
+    byte[] downloadSharedFile(String shareCode, String token) throws IOException;
+
+    /**
+     * 获取分享文件的文件名
+     * @param shareCode 分享码
+     * @return 文件名
+     */
+    String getFilename(String shareCode);
 } 
