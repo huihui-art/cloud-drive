@@ -4,9 +4,11 @@ import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import com.cloudrive.common.constant.ShareConstants;
+
 import java.time.Duration;
 import java.util.UUID;
-import com.cloudrive.constant.ShareConstants;
 
 /**
  * 分享令牌 Redis 操作类 

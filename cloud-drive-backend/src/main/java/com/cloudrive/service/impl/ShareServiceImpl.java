@@ -23,8 +23,9 @@ import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.mapper.ShareMapper;
 import com.cloudrive.redis.ShareQueueRedis;
 import com.cloudrive.service.FileService;
-
-import cn.dev33.satoken.stp.StpUtil;
+import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.util.UserContext;
+import com.cloudrive.common.util.ExceptionUtil;
 
 /**
  * 文件分享服务实现类
@@ -39,9 +40,6 @@ public class ShareServiceImpl implements ShareService {
 
     @Autowired
     private FileInfoRepository fileInfoRepository;
-
-    @Autowired
-    private UserRepository userRepository;
 
     @Autowired
     private ShareTokenRedis shareTokenRedis;
@@ -59,16 +57,17 @@ public class ShareServiceImpl implements ShareService {
     @Transactional
     public ShareFileVO createShare(Long fileId, LocalDateTime expireTime, String password) {
         // 获取当前登录用户
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         
         // 获取文件信息
         FileInfo file = fileInfoRepository.findById(fileId)
-                .orElseThrow(() -> new BusinessException("文件不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND));
         
         // 验证文件权限
-        if (!file.getUser().getId().equals(currentUser.getId())) {
-            throw new BusinessException("无权分享此文件");
-        }
+        ExceptionUtil.throwIf(
+            !file.getUser().getId().equals(currentUser.getId()),
+            ErrorCode.NO_SHARE_PERMISSION
+        );
         
         // 生成分享码
         String shareCode = generateShareCode();
@@ -89,18 +88,20 @@ public class ShareServiceImpl implements ShareService {
     public ShareFileVO accessShare(String shareCode, String password) {
         // 获取分享记录
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
         
         // 检查是否过期
-        if (shareRecord.getIsExpired() || shareRecord.getExpireTime().isBefore(LocalDateTime.now())) {
-            throw new BusinessException("分享链接已过期");
-        }
+        ExceptionUtil.throwIf(
+            shareRecord.getIsExpired() || shareRecord.getExpireTime().isBefore(LocalDateTime.now()),
+            ErrorCode.SHARE_EXPIRED
+        );
         
         // 验证密码
         if (shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty()) {
-            if (password == null || !shareRecord.getPassword().equals(password)) {
-                throw new BusinessException("密码错误");
-            }
+            ExceptionUtil.throwIf(
+                password == null || !shareRecord.getPassword().equals(password),
+                ErrorCode.INVALID_PASSWORD
+            );
         }
         
         // 更新访问次数
@@ -113,7 +114,7 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public boolean isShareExpired(String shareCode) {
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
         
         return shareRecord.getIsExpired() || shareRecord.getExpireTime().isBefore(LocalDateTime.now());
     }
@@ -136,7 +137,7 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public List<ShareFileVO> getSharedFiles() {
         // 获取当前用户ID
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = UserContext.getCurrentUserId();
         
         // 获取用户的所有分享记录
         List<ShareRecord> shareRecords = shareRecordRepository.findByUserIdOrderByCreateTimeDesc(userId);
@@ -151,16 +152,17 @@ public class ShareServiceImpl implements ShareService {
     @Transactional
     public void cancelShare(String shareCode) {
         // 获取当前用户ID
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = UserContext.getCurrentUserId();
         
         // 获取分享记录
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
         
         // 验证权限
-        if (!shareRecord.getUser().getId().equals(userId)) {
-            throw new BusinessException("无权取消此分享");
-        }
+        ExceptionUtil.throwIf(
+            !shareRecord.getUser().getId().equals(userId),
+            ErrorCode.NO_CANCEL_PERMISSION
+        );
         
         // 从延时队列中移除
         shareQueueRedis.removeFromDelayedQueue(shareRecord.getId());
@@ -175,13 +177,14 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public String generateShareToken(String shareCode, String password) {
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
         
         // 验证密码
         if (shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty()) {
-            if (password == null || !shareRecord.getPassword().equals(password)) {
-                throw new BusinessException("密码错误");
-            }
+            ExceptionUtil.throwIf(
+                password == null || !shareRecord.getPassword().equals(password),
+                ErrorCode.INVALID_PASSWORD
+            );
         }
         
         return shareTokenRedis.generateAndStoreToken(shareCode);
@@ -194,12 +197,13 @@ public class ShareServiceImpl implements ShareService {
 
     @Override
     public ShareFileVO accessShareByToken(String shareCode, String token) {
-        if (!validateShareToken(shareCode, token)) {
-            throw new BusinessException("无效的访问令牌");
-        }
+        ExceptionUtil.throwIf(
+            !validateShareToken(shareCode, token),
+            ErrorCode.INVALID_TOKEN
+        );
         
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享链接不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
         shareRecord.setVisitCount(shareRecord.getVisitCount() + 1);
         shareRecordRepository.save(shareRecord);
         
@@ -209,20 +213,24 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public byte[] downloadSharedFile(String shareCode, String token) throws IOException {
         // 验证token
-        if (!validateShareToken(shareCode, token)) {
-            logger.debug("Invalid token for share code: {}", shareCode);
-            throw new BusinessException("无效的访问令牌");
-        }
+        ExceptionUtil.throwIf(
+            !validateShareToken(shareCode, token),
+            ErrorCode.INVALID_TOKEN
+        );
 
         // 获取分享记录
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new BusinessException("分享不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
 
         // 获取文件信息
         FileInfo fileInfo = shareRecord.getFile();
-        if (fileInfo == null) {
-            throw new BusinessException("文件不存在");
-        }
+        ExceptionUtil.throwIfNull(fileInfo, ErrorCode.FILE_NOT_FOUND);
+        
+        // 检查文件是否已被删除
+        ExceptionUtil.throwIf(
+            fileInfo.getIsDeleted(),
+            ErrorCode.FILE_NOT_FOUND
+        );
 
         logger.debug("Downloading shared file: id={}, path={}", fileInfo.getId(), fileInfo.getPath());
         
@@ -236,12 +244,16 @@ public class ShareServiceImpl implements ShareService {
     @Override
     public String getFilename(String shareCode) {
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
-                .orElseThrow(() -> new RuntimeException("分享不存在"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
 
         FileInfo fileInfo = shareRecord.getFile();
-        if (fileInfo == null) {
-            throw new RuntimeException("文件不存在");
-        }
+        ExceptionUtil.throwIfNull(fileInfo, ErrorCode.FILE_NOT_FOUND);
+        
+        // 检查文件是否已被删除
+        ExceptionUtil.throwIf(
+            fileInfo.getIsDeleted(),
+            ErrorCode.FILE_NOT_FOUND
+        );
 
         return fileInfo.getFilename();
     }
@@ -252,11 +264,5 @@ public class ShareServiceImpl implements ShareService {
 
     private void addToDelayedQueue(Long shareId, LocalDateTime expireTime) {
         shareQueueRedis.addToDelayedQueue(shareId, expireTime);
-    }
-
-    private User getCurrentUser() {
-        Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException("当前用户不存在"));
     }
 } 

@@ -3,6 +3,7 @@ package com.cloudrive.common.aspect;
 import com.cloudrive.common.annotation.RateLimit;
 import com.cloudrive.common.exception.RateLimitExceededException;
 import com.cloudrive.common.util.HttpUtil;
+import com.cloudrive.common.constant.CommonConstants;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -38,12 +39,7 @@ import java.util.Set;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RateLimitAspect {
     private static final Logger log = LoggerFactory.getLogger(RateLimitAspect.class);
-    // 前缀和默认速率可以考虑配置化
-    // 统一前缀
-    private static final String RATE_LIMIT_KEY_PREFIX = "ratelimit:"; 
-    // 默认限流速率，当配置为0或负数时使用
-    private static final long DEFAULT_PERMITS_PER_SECOND = 3; 
-
+    
     @Autowired
     private RedissonClient redissonClient;
 
@@ -109,7 +105,7 @@ public class RateLimitAspect {
                 double permitsPerSecond = rateLimit.permitsPerSecond();
                 long rateLong = (long) permitsPerSecond;
                 if (permitsPerSecond <= 0) {
-                    rateLong = DEFAULT_PERMITS_PER_SECOND;
+                    rateLong = CommonConstants.RateLimit.DEFAULT_RATE;
                     log.error("方法 {} 配置了无效的限流速率 {}，使用默认值 {}", method.getName(), rateLimit.permitsPerSecond(), rateLong);
                 } else if (rateLimit.permitsPerSecond() < 1.0) {
                     rateLong = 1L;
@@ -203,7 +199,7 @@ public class RateLimitAspect {
      * @return 限流键
      */
     private String generateKey(RateLimit.Dimension dimension, Method method, String userId, String clientIp) {
-        StringBuilder keyBuilder = new StringBuilder(RATE_LIMIT_KEY_PREFIX);
+        StringBuilder keyBuilder = new StringBuilder(CommonConstants.RateLimit.KEY_PREFIX);
         keyBuilder.append(method.getDeclaringClass().getName())
                   .append(":")
                   .append(method.getName());
@@ -211,11 +207,11 @@ public class RateLimitAspect {
         switch (dimension) {
             case USER:
                 // 如果 userId 为 null (例如未登录或获取失败), 使用 "anonymous"
-                keyBuilder.append(":user:").append(userId != null ? userId : "anonymous");
+                keyBuilder.append(":user:").append(userId != null ? userId : CommonConstants.RateLimit.ANONYMOUS_USER);
                 break;
             case IP:
                  // 如果 clientIp 获取失败，会是 "unknown_ip"
-                keyBuilder.append(":ip:").append(clientIp != null ? clientIp : "unknown");
+                keyBuilder.append(":ip:").append(clientIp != null ? clientIp : CommonConstants.RateLimit.UNKNOWN_IP);
                 break;
             case GLOBAL:
             default:

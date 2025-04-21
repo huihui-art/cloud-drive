@@ -5,9 +5,11 @@ import org.redisson.api.RDelayedQueue;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import com.cloudrive.common.constant.ShareConstants;
+
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
-import com.cloudrive.constant.ShareConstants;
 
 @Component
 public class ShareQueueRedis {

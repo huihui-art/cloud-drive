@@ -1,4 +1,4 @@
-package com.cloudrive.constant;
+package com.cloudrive.common.constant;
 
 /**
  * 文件分享相关常量
@@ -18,5 +18,6 @@ public class ShareConstants {
      */
     public static class Token {
         public static final long EXPIRE_TIME = 24 * 60 * 60; // 24小时
+        public static final String SHARE_TOKEN_COOKIE_PREFIX = "share_token_";
     }
 } 

@@ -33,6 +33,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.cloudrive.common.exception.BusinessException;
+import com.cloudrive.common.constant.CommonConstants;
+import com.cloudrive.common.constant.ShareConstants;
+import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.util.ExceptionUtil;
 
 /**
  * 分享管理
@@ -48,16 +52,15 @@ public class ShareController {
 
     /**
      * 创建分享
-     */ 
+     */
     @PostMapping
     // 限制用户和IP访问频率
-    @RateLimit(dimensions = {Dimension.USER, Dimension.IP}, permitsPerSecond = 5.0, timeout = 1000)
+    @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 5.0, timeout = 1000)
     public Result<ShareFileVO> createShare(@RequestBody ShareCreateDTO dto) {
         ShareFileVO vo = shareService.createShare(
                 dto.getFileId(),
                 dto.getExpireTime(),
-                dto.getPassword()
-        );
+                dto.getPassword());
         return Result.success(vo);
     }
 
@@ -77,36 +80,39 @@ public class ShareController {
     public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @RequestBody ShareAccessDTO dto) {
         // 验证密码并获取分享信息
         ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
-        
-        // 生成访问令牌
-        String token = shareService.generateShareToken(shareCode, dto.getPassword());
+
+        // 生成分享令牌
+        String token = shareService.generateShareToken(shareCode, dto.getPassword());      
         
         // 创建分享特定的Cookie
-        HttpServletResponse response = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getResponse();
-        ResponseCookie cookie = ResponseCookie.from("share_token_" + shareCode, token)
+        HttpServletResponse response = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
+                .getResponse();
+        ResponseCookie cookie = ResponseCookie.from(ShareConstants.Token.SHARE_TOKEN_COOKIE_PREFIX + shareCode, token)
                 .secure(true)
                 .path("/")
-                .maxAge(24 * 60 * 60) // 24小时
+                .maxAge(CommonConstants.Time.ONE_DAY) // 24小时
                 .build();
-        
+
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-        
-        logger.debug("Generated token for share code {}: {}", shareCode, token);
         return Result.success(shareFile);
     }
-
-
 
     /**
      * 访问分享文件
      */
     @PostMapping("/{shareCode}")
-    @RateLimit(dimensions = {Dimension.IP}, permitsPerSecond = 10.0, timeout = 1000)
-    public Result<ShareFileVO> getShare(@PathVariable String shareCode, @RequestBody(required = false) ShareAccessDTO dto) {
-        // 从Cookie中获取令牌
-        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes()).getRequest();
-        String token = extractTokenFromCookies(shareCode, request);
+    @RateLimit(dimensions = { Dimension.IP }, permitsPerSecond = 10.0, timeout = 1000)
+    public Result<ShareFileVO> getShare(@PathVariable String shareCode,
+            @RequestBody(required = false) ShareAccessDTO dto) {
+        logger.debug("Accessing share: shareCode={}", shareCode);
         
+        // 获取当前请求
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
+                .getRequest();
+        
+        // 尝试从Cookie中获取令牌
+        String token = extractShareTokenFromCookies(shareCode, request);
+
         // 如果有令牌，尝试使用令牌访问
         if (token != null && shareService.validateShareToken(shareCode, token)) {
             logger.debug("Valid token found for share code: {}", shareCode);
@@ -117,11 +123,11 @@ public class ShareController {
                 // 令牌无效，继续使用密码验证
             }
         }
-        
+
         // 使用密码验证
-        if (dto == null || dto.getPassword() == null) {
-            throw new BusinessException("请提供访问密码");
-        }
+        ExceptionUtil.throwIfNull(dto, ErrorCode.MISSING_PASSWORD);
+        ExceptionUtil.throwIfNull(dto.getPassword(), ErrorCode.MISSING_PASSWORD);
+        
         ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
         return Result.success(shareFile);
     }
@@ -141,82 +147,45 @@ public class ShareController {
     @GetMapping("/{shareCode}/content")
     public ResponseEntity<byte[]> downloadSharedFile(
             @PathVariable String shareCode) throws IOException {
-        logger.info("Received download request for share code: {}", shareCode);
-        
-        try {
-            // 从Cookie中获取令牌
-            ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-            if (attributes == null) {
-                logger.error("Request attributes are null");
-                throw new BusinessException("无法获取请求上下文");
-            }
-            
-            HttpServletRequest request = attributes.getRequest();
-            if (request == null) {
-                logger.error("Request is null");
-                throw new BusinessException("无法获取请求对象");
-            }
-            
-            logger.debug("Request URL: {}", request.getRequestURL());
-            logger.debug("Request method: {}", request.getMethod());
-            
-            String token = extractTokenFromCookies(shareCode, request);
-            logger.debug("Download Token: {}", token);
-            
-            if (token == null) {
-                logger.warn("No token found for share code: {}", shareCode);
-                throw new BusinessException("无效的访问令牌");
-            }
+        // 从Cookie中获取令牌
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
+                .getRequest();
+        String token = extractShareTokenFromCookies(shareCode, request);
 
-            // 获取文件内容
-            byte[] fileContent = shareService.downloadSharedFile(shareCode, token);
-            
-            // 获取文件名
-            String filename = shareService.getFilename(shareCode);
-            
-            // 设置响应头
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setContentDispositionFormData("attachment", filename);
-            headers.setContentLength(fileContent.length);
-            
-            logger.info("Successfully prepared file download: filename={}, size={} bytes", filename, fileContent.length);
-            return ResponseEntity.ok()
-                    .headers(headers)
-                    .body(fileContent);
-        } catch (Exception e) {
-            logger.error("Error in downloadSharedFile: {}", e.getMessage(), e);
-            throw e;
-        }
+        // 获取文件内容
+        byte[] fileContent = shareService.downloadSharedFile(shareCode, token);
+        
+        // 设置响应头
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headers.setContentDispositionFormData("attachment", shareService.getFilename(shareCode));
+        headers.setContentLength(fileContent.length);
+
+        return ResponseEntity.ok()
+                .headers(headers)
+                .body(fileContent);
     }
 
-    private String extractTokenFromCookies(String shareCode, HttpServletRequest request) {
-        logger.debug("Extracting token from cookies for share code: {}", shareCode);
-        
+    private String extractShareTokenFromCookies(String shareCode, HttpServletRequest request) {
+
         if (shareCode == null || request == null) {
             logger.warn("Invalid parameters: shareCode={}, request={}", shareCode, request);
             return null;
         }
-        
+
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             logger.debug("No cookies found in request");
             return null;
         }
-        
-        String cookieName = "share_token_" + shareCode;
-        logger.debug("Looking for cookie: {}", cookieName);
-        
+
+        String cookieName = ShareConstants.Token.SHARE_TOKEN_COOKIE_PREFIX + shareCode;
         for (Cookie cookie : cookies) {
-            logger.debug("Found cookie: name={}, value={}", cookie.getName(), cookie.getValue());
             if (cookieName.equals(cookie.getName())) {
                 String token = cookie.getValue();
-                logger.debug("Found token: {}", token);
                 return token;
             }
         }
-        
-        logger.debug("Token cookie not found");
         return null;
     }
 }

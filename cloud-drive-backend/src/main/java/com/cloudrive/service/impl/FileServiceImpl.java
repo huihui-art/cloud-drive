@@ -1,8 +1,6 @@
 package com.cloudrive.service.impl;
 
 import java.io.IOException;
-import java.io.File;
-import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,17 +12,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.cloudrive.common.constant.CommonConstants;
+import com.cloudrive.common.enums.ErrorCode;
 import com.cloudrive.common.exception.BusinessException;
+import com.cloudrive.common.util.ExceptionUtil;
+import com.cloudrive.common.util.UserContext;
 import com.cloudrive.mapper.FileMapper;
 import com.cloudrive.model.entity.FileInfo;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.FileListVO;
 import com.cloudrive.repository.FileInfoRepository;
-import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.FileService;
 import com.cloudrive.service.StorageService;
 import com.cloudrive.service.StorageServiceFactory;
-import cn.dev33.satoken.stp.StpUtil;
 
 /**
  * 文件服务实现类
@@ -41,26 +41,17 @@ public class FileServiceImpl implements FileService {
     private FileInfoRepository fileInfoRepository;
 
     @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
     private FileMapper fileMapper;
-
-    private static final String FILE_NOT_FOUND = "文件不存在";
-    private static final String NO_PERMISSION = "无权访问此文件";
-    private static final String FOLDER_NOT_EMPTY = "文件夹不为空，无法删除";
-    private static final String INVALID_FILENAME = "新文件名不能为空";
 
     @Override
     @Transactional
     public String uploadFile(MultipartFile file, Long parentId) throws IOException {
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         StorageService storageService = storageServiceFactory.getStorageService();
-        
-        String path = "user_" + currentUser.getId();
+        String path = CommonConstants.File.USER_PREFIX + currentUser.getId();
         if (parentId != null) {
             FileInfo parent = fileInfoRepository.findById(parentId)
-                    .orElseThrow(() -> new BusinessException(FILE_NOT_FOUND));
+                    .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND));
             path = parent.getPath();
         }
         
@@ -72,14 +63,14 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public byte[] downloadFile(Long fileId) throws IOException {
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         FileInfo fileInfo = getAndValidateFile(fileId, currentUser);
         return retrieveFileContent(fileInfo);
     }
 
     @Override
     public List<FileListVO> listFiles(Long parentId) {
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         List<FileInfo> fileInfos = parentId == null 
             ? fileInfoRepository.findByUserIdAndParentIdIsNullAndIsDeletedFalse(currentUser.getId())
             : fileInfoRepository.findByUserIdAndParentIdAndIsDeletedFalse(currentUser.getId(), parentId);
@@ -92,7 +83,7 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional
     public void deleteFile(Long fileId) throws IOException {
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         FileInfo fileInfo = getAndValidateFile(fileId, currentUser);
         
         if (fileInfo.getIsFolder()) {
@@ -110,12 +101,13 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional
     public void renameFile(Long fileId, String newFilename) {
-        User currentUser = getCurrentUser();
+        User currentUser = UserContext.getCurrentUser();
         FileInfo fileInfo = getAndValidateFile(fileId, currentUser);
         
-        if (newFilename == null || newFilename.trim().isEmpty()) {
-            throw new BusinessException(INVALID_FILENAME);
-        }
+        ExceptionUtil.throwIf(
+            newFilename == null || newFilename.trim().isEmpty(),
+            ErrorCode.INVALID_FILENAME
+        );
         
         fileInfo.setFilename(newFilename);
         fileInfo.setUpdatedAt(LocalDateTime.now());
@@ -124,7 +116,7 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public List<FileListVO> searchFiles(String keyword) {
-        Long userId = StpUtil.getLoginIdAsLong();
+        Long userId = UserContext.getCurrentUserId();
         List<FileInfo> fileInfos = fileInfoRepository.searchByFilename(userId, keyword);
         
         return fileInfos.stream()
@@ -135,45 +127,36 @@ public class FileServiceImpl implements FileService {
     @Override
     public String getFilename(Long fileId) {
         return fileInfoRepository.findById(fileId)
-                .orElseThrow(() -> new BusinessException(FILE_NOT_FOUND))
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND))
                 .getFilename();
     }
 
     @Override
     public byte[] getFileContent(Long fileId) throws IOException {
         FileInfo fileInfo = fileInfoRepository.findById(fileId)
-                .orElseThrow(() -> new BusinessException("File not found"));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND));
         return retrieveFileContent(fileInfo);
-    }
-
-    private User getCurrentUser() {
-        Long userId = Long.valueOf(StpUtil.getLoginIdAsString());
-        return userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException("用户不存在"));
     }
 
     private FileInfo getAndValidateFile(Long fileId, User currentUser) {
         FileInfo fileInfo = fileInfoRepository.findById(fileId)
-                .orElseThrow(() -> new BusinessException(FILE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND));
         
-        if (!fileInfo.getUser().getId().equals(currentUser.getId())) {
-            throw new BusinessException(NO_PERMISSION);
-        }
+        ExceptionUtil.throwIf(
+            !fileInfo.getUser().getId().equals(currentUser.getId()),
+            ErrorCode.NO_PERMISSION
+        );
         
         return fileInfo;
     }
 
     private void validateFolderIsEmpty(Long folderId) {
         long childCount = fileInfoRepository.countByParentIdAndIsDeletedFalse(folderId);
-        if (childCount > 0) {
-            throw new BusinessException(FOLDER_NOT_EMPTY);
-        }
+        ExceptionUtil.throwIf(childCount > 0, ErrorCode.FOLDER_NOT_EMPTY);
     }
 
     private byte[] retrieveFileContent(FileInfo fileInfo) throws IOException {
-        if (fileInfo.getIsFolder()) {
-            throw new BusinessException("Cannot download folder");
-        }
+        ExceptionUtil.throwIf(fileInfo.getIsFolder(), ErrorCode.CANNOT_DOWNLOAD_FOLDER);
 
         String filePath = fileInfo.getPath();
         StorageService storageService = storageServiceFactory.getStorageService();
@@ -182,7 +165,8 @@ public class FileServiceImpl implements FileService {
             return storageService.downloadFile(filePath);
         } catch (IOException e) {
             logger.error("Failed to download file: path={}, error={}", filePath, e.getMessage());
-            throw new BusinessException("文件下载失败: " + e.getMessage());
+            ExceptionUtil.throwBizException(ErrorCode.FILE_DOWNLOAD_FAILED, e.getMessage());
+            return null; // 不会执行到这里，仅为了编译通过
         }
     }
 } 

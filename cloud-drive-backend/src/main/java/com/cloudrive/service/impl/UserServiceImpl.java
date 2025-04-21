@@ -1,13 +1,14 @@
 package com.cloudrive.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
-import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.common.util.PasswordUtil;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.LoginVO;
 import com.cloudrive.model.vo.RegisterVO;
 import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.UserService;
+import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.util.ExceptionUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,14 +34,16 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void register(RegisterVO registerVO) {
         // 检查用户名是否已存在
-        if (userRepository.findByUsername(registerVO.getUsername()).isPresent()) {
-            throw new BusinessException("用户名已存在");
-        }
+        ExceptionUtil.throwIf(
+            userRepository.findByUsername(registerVO.getUsername()).isPresent(), 
+            ErrorCode.USERNAME_EXISTS
+        );
 
         // 检查邮箱是否已存在
-        if (userRepository.findByEmail(registerVO.getEmail()).isPresent()) {
-            throw new BusinessException("邮箱已被注册");
-        }
+        ExceptionUtil.throwIf(
+            userRepository.findByEmail(registerVO.getEmail()).isPresent(), 
+            ErrorCode.EMAIL_EXISTS
+        );
 
         // 创建新用户
         User user = new User();
@@ -59,18 +62,18 @@ public class UserServiceImpl implements UserService {
         Optional<User> userOpt = userRepository.findByUsername(loginVO.getUsername());
         if (userOpt.isEmpty()) {
             logger.warn("登录失败：用户名不存在，用户名：{}", loginVO.getUsername());
-            throw new BusinessException("用户名不存在");
+            ExceptionUtil.throwBizException(ErrorCode.USER_NOT_FOUND);
         }
 
         User user = userOpt.get();
         if (!PasswordUtil.matches(loginVO.getPassword(), user.getPassword())) {
             logger.warn("登录失败：密码错误，用户名：{}", loginVO.getUsername());
-            throw new BusinessException("密码错误");
+            ExceptionUtil.throwBizException(ErrorCode.INVALID_PASSWORD);
         }
 
         if (user.getStatus() != 1) {
             logger.warn("登录失败：账号已被禁用，用户名：{}", loginVO.getUsername());
-            throw new BusinessException("账号已被禁用");
+            ExceptionUtil.throwBizException(ErrorCode.ACCOUNT_DISABLED);
         }
 
         // 登录
@@ -84,17 +87,13 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void logout() {
-        if (!StpUtil.isLogin()) {
-            throw new BusinessException("用户未登录");
-        }
+        ExceptionUtil.throwIf(!StpUtil.isLogin(), ErrorCode.USER_NOT_LOGGED_IN);
         StpUtil.logout();
     }
 
     @Override
     public void forceLogout(Long userId) {
-        if (!StpUtil.isLogin()) {
-            throw new BusinessException("操作者未登录");
-        }
+        ExceptionUtil.throwIf(!StpUtil.isLogin(), ErrorCode.USER_NOT_LOGGED_IN, "操作者未登录");
         // 强制指定用户下线
         StpUtil.logout(userId);
     }

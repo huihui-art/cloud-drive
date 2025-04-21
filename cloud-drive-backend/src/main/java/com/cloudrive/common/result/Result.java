@@ -1,5 +1,6 @@
 package com.cloudrive.common.result;
 
+import com.cloudrive.common.constant.CommonConstants;
 import lombok.Data;
 
 @Data
@@ -15,15 +16,15 @@ public class Result<T> {
     }
 
     public static <T> Result<T> success() {
-        return new Result<>(200, "success", null);
+        return new Result<>(CommonConstants.StatusCode.SUCCESS, "success", null);
     }
 
     public static <T> Result<T> success(T data) {
-        return new Result<>(200, "success", data);
+        return new Result<>(CommonConstants.StatusCode.SUCCESS, "success", data);
     }
 
     public static <T> Result<T> error(String message) {
-        return new Result<>(500, message, null);
+        return new Result<>(CommonConstants.StatusCode.SERVER_ERROR, message, null);
     }
 
     public static <T> Result<T> error(Integer code, String message) {

@@ -27,12 +27,8 @@ public class UserController {
      */
     @PostMapping("/register")
     public Result<Void> register(@RequestBody RegisterVO registerVO) {
-        try {
-            userService.register(registerVO);
-            return Result.success();
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
-        }
+        userService.register(registerVO);
+        return Result.success();
     }
 
     /**
@@ -40,13 +36,8 @@ public class UserController {
      */
     @PostMapping("/login")
     public Result<String> login(@RequestBody LoginVO loginVO) {
-        try {
-            String token = userService.login(loginVO);
-            Result<String> result = Result.success(token);
-            return result;
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
-        }
+        String token = userService.login(loginVO);
+        return Result.success(token);
     }
 
     /**
@@ -54,12 +45,8 @@ public class UserController {
      */
     @PostMapping("/logout")
     public Result<Void> logout() {
-        try {
-            userService.logout();
-            return Result.success();
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
-        }
+        userService.logout();
+        return Result.success();
     }
 
     /**
@@ -67,11 +54,7 @@ public class UserController {
      */ 
     @PostMapping("/forceLogout/{userId}")
     public Result<Void> forceLogout(@PathVariable Long userId) {
-        try {
-            userService.forceLogout(userId);
-            return Result.success();
-        } catch (Exception e) {
-            return Result.error(e.getMessage());
-        }
+        userService.forceLogout(userId);
+        return Result.success();
     }
 } 

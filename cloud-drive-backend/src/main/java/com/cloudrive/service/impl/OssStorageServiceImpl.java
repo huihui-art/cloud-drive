@@ -14,22 +14,19 @@ import com.aliyun.oss.OSSClientBuilder;
 import com.aliyun.oss.model.OSSObject;
 import com.cloudrive.config.properties.OssProperties;
 import com.cloudrive.service.StorageService;
+import com.cloudrive.common.constant.CommonConstants;
+import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.util.ExceptionUtil;
 
 /**
- * OSS存储服务实现类
+ * 基于阿里云OSS的存储服务实现
  */
 @Service
 public class OssStorageServiceImpl implements StorageService {
 
-    private static final String SLASH = "/";
-    private static final String FILE_NOT_FOUND = "文件不存在";
-    private static final String UPLOAD_FAILED = "文件上传失败";
-    private static final String DOWNLOAD_FAILED = "文件下载失败";
-    private static final String DELETE_FAILED = "文件删除失败";
-    private static final String OSS_DISABLED = "OSS存储服务未启用";
+    private static final Logger logger = LoggerFactory.getLogger(OssStorageServiceImpl.class);
 
     private final OssProperties ossProperties;
-    private static final Logger logger = LoggerFactory.getLogger(OssStorageServiceImpl.class);
 
     @Autowired
     public OssStorageServiceImpl(OssProperties ossProperties) {
@@ -40,7 +37,7 @@ public class OssStorageServiceImpl implements StorageService {
     public String uploadFile(MultipartFile file, String path) throws IOException {
         if (!ossProperties.getEnabled()) {
             logger.error("OSS storage is disabled");
-            throw new IllegalStateException(OSS_DISABLED);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
         }
 
         String fileName = generateUniqueFileName();
@@ -54,7 +51,8 @@ public class OssStorageServiceImpl implements StorageService {
         } catch (Exception e) {
             logger.error("Failed to upload file to OSS: bucket={}, objectName={}, error={}", 
                 ossProperties.getBucketName(), objectName, e.getMessage());
-            throw new IOException(UPLOAD_FAILED, e);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_UPLOAD_FAILED, e.getMessage());
+            return null; // 不会执行到这里，为了编译通过
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -66,7 +64,7 @@ public class OssStorageServiceImpl implements StorageService {
     public byte[] downloadFile(String path) throws IOException {
         if (!ossProperties.getEnabled()) {
             logger.error("OSS storage is disabled");
-            throw new IllegalStateException(OSS_DISABLED);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
         }
 
         OSS ossClient = null;
@@ -75,13 +73,14 @@ public class OssStorageServiceImpl implements StorageService {
             OSSObject ossObject = ossClient.getObject(ossProperties.getBucketName(), path);
             if (ossObject == null) {
                 logger.error("File not found in OSS: bucket={}, path={}", ossProperties.getBucketName(), path);
-                throw new IOException(FILE_NOT_FOUND);
+                ExceptionUtil.throwBizException(ErrorCode.FILE_NOT_FOUND);
             }
             return ossObject.getObjectContent().readAllBytes();
         } catch (Exception e) {
             logger.error("Failed to download file from OSS: bucket={}, path={}, error={}", 
                 ossProperties.getBucketName(), path, e.getMessage());
-            throw new IOException(DOWNLOAD_FAILED, e);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_DOWNLOAD_FAILED, e.getMessage());
+            return null; // 不会执行到这里，为了编译通过
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -92,7 +91,7 @@ public class OssStorageServiceImpl implements StorageService {
     @Override
     public void deleteFile(String path) throws IOException {
         if (!ossProperties.getEnabled()) {
-            throw new IllegalStateException(OSS_DISABLED);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
         }
 
         OSS ossClient = null;
@@ -100,7 +99,7 @@ public class OssStorageServiceImpl implements StorageService {
             ossClient = getOssClient();
             ossClient.deleteObject(ossProperties.getBucketName(), path);
         } catch (Exception e) {
-            throw new IOException(DELETE_FAILED, e);
+            ExceptionUtil.throwBizException(ErrorCode.OSS_DELETE_FAILED, e.getMessage());
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();
@@ -121,6 +120,6 @@ public class OssStorageServiceImpl implements StorageService {
     }
 
     private String buildObjectName(String path, String fileName) {
-        return path.endsWith(SLASH) ? path + fileName : path + SLASH + fileName;
+        return path.endsWith(CommonConstants.File.SLASH) ? path + fileName : path + CommonConstants.File.SLASH + fileName;
     }
 } 
