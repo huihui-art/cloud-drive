@@ -1,194 +1,233 @@
-import { FileInfo, ShareInfo } from '../types/file';
-import { request } from '../utils/request';
+import { FileInfo } from '../types/file';
+import { getApi, postApi, deleteApi, patchApi, apiRequest, ApiResponse } from '../utils/apiClient';
 
-const API_BASE_URL = '/api';
-
+/**
+ * 获取文件列表
+ */
 export const fetchFiles = async (parentId?: number): Promise<FileInfo[]> => {
-  const url = new URL(`${API_BASE_URL}/files`, window.location.origin);
-  if (parentId !== undefined) {
-    url.searchParams.append('parentId', parentId.toString());
-  }
-
-  return request<FileInfo[]>(url.toString());
+  const path = parentId !== undefined ? `/files?parentId=${parentId}` : '/files';
+  const response = await getApi<FileInfo[]>(path);
+  if (response.code !== 200) throw new Error(response.message);
+  return response.data || [];
 };
 
-export const uploadFile = async (file: File, parentId?: number): Promise<string> => {
+/**
+ * 上传文件
+ */
+export const uploadFile = async (file: File, parentId?: number): Promise<any> => {
   const formData = new FormData();
-  formData.append("file", file);
+  formData.append('file', file);
   if (parentId !== undefined) {
-    formData.append("parentId", parentId.toString());
+    formData.append('parentId', parentId.toString());
   }
 
-  return request<string>(`${API_BASE_URL}/files`, {
-    method: "POST",
-    body: formData,
-  });
+  // 使用 POST FormData 上传
+  const response = await postApi<any>('/files', formData, false);
+  if (response.code !== 200) throw new Error(response.message);
+  return response.data;
 };
 
-export const downloadFile = async (fileId: number, originalFilename: string): Promise<void> => {
-  const blob = await request<Blob>(`${API_BASE_URL}/files/${fileId}/content`, {
-    responseType: 'blob'
-  });
+/**
+ * 下载文件
+ */
+export const downloadFile = async (
+  fileId: string,
+  filename: string,
+  token?: string
+): Promise<any> => {
+  try {
+    if (!token) {
+      return {
+        code: 401,
+        message: '未授权，请携带有效的用户令牌',
+        data: null
+      };
+    }
 
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = originalFilename;
-  document.body.appendChild(a);
-  a.click();
-  window.URL.revokeObjectURL(url);
-  document.body.removeChild(a);
+    // 直接使用原生 fetch 以获取二进制 blob
+    const response = await fetch(`/api/files/${fileId}/content`, {
+      headers: { 'Authorization': token }
+    });
+
+    if (!response.ok) {
+      // 返回错误 JSON
+      const errJson = await response.json();
+      return { code: errJson.code || response.status, message: errJson.message, data: null };
+    }
+
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(downloadUrl); // 及时释放资源
+    
+    return { 
+      code: 200, 
+      message: '文件下载成功', 
+      data: null // 下载操作通常不返回data 
+    };
+  } catch (error) {
+    console.error('下载文件时出错:', error);
+    return { 
+      code: 500, 
+      message: error instanceof Error ? error.message : '下载文件时发生未知错误', 
+      data: null 
+    };
+  }
 };
 
-export const deleteFile = async (fileId: number): Promise<void> => {
-  return request<void>(`${API_BASE_URL}/files/${fileId}`, {
-    method: "DELETE",
-  });
+/**
+ * 删除文件
+ */
+export const deleteFile = async (fileId: number): Promise<any> => {
+  const response = await deleteApi<any>(`/files/${fileId}`);
+  return response;
 };
 
-export const renameFile = async (fileId: number, newFilename: string): Promise<void> => {
-  return request<void>(`${API_BASE_URL}/files/${fileId}/name`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ newFilename }),
-  });
+/**
+ * 重命名文件
+ */
+export const renameFile = async (fileId: number, newFilename: string): Promise<any> => {
+  return patchApi<any>(`/files/${fileId}/name`, { newFilename });
 };
 
+/**
+ * 搜索文件
+ */
 export const searchFiles = async (keyword: string): Promise<FileInfo[]> => {
-  return request<FileInfo[]>(
-    `${API_BASE_URL}/files/search?keyword=${encodeURIComponent(keyword)}`
-  );
+  const response = await getApi<FileInfo[]>(`/files/search?keyword=${encodeURIComponent(keyword)}`);
+  if (response.code !== 200) throw new Error(response.message);
+  return response.data || [];
 };
 
+/**
+ * 分享文件
+ */
 export const shareFile = async (
   fileId: number,
   expireTime: string,
   password?: string
-): Promise<ShareInfo> => {
-  return request<ShareInfo>(`${API_BASE_URL}/shares`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      fileId,
-      expireTime,
-      password,
-    }),
-  });
+): Promise<any> => {
+  return postApi<any>('/shares', { fileId, expireTime, password });
 };
 
-export const getSharedFiles = async (): Promise<ShareInfo[]> => {
-  return request<ShareInfo[]>(`${API_BASE_URL}/shares`);
+/**
+ * 获取当前用户的分享列表
+ */
+export const getSharedFiles = async (): Promise<any> => {
+  return getApi<any>('/shares');
 };
 
-export const getShareInfo = async (shareCode: string, password?: string): Promise<ShareInfo> => {
-  const url = new URL(`${API_BASE_URL}/shares/${shareCode}`, window.location.origin);
-  if (password) {
-    url.searchParams.append('password', password);
-  }
-
-  return request<ShareInfo>(url.toString());
+/**
+ * 获取分享文件详情
+ */
+export const getShareInfo = async (shareCode: string, password?: string): Promise<any> => {
+  let path = `/shares/${shareCode}`;
+  if (password) path += `?password=${encodeURIComponent(password)}`;
+  return getApi<any>(path);
 };
 
-export const cancelShare = async (shareCode: string): Promise<void> => {
-  return request<void>(`${API_BASE_URL}/shares/${shareCode}`, {
-    method: "DELETE",
-  });
+/**
+ * 取消分享
+ */
+export const cancelShare = async (shareCode: string): Promise<any> => {
+  return deleteApi<any>(`/shares/${shareCode}`);
 };
 
 export interface ShareAccessResponse {
-  code: number;
-  message: string;
-  data: {
-    shareCode: string;
-    expireTime: string;
-    hasPassword: boolean;
-    fileId: number;
-    filename: string;
-    fileSize: number;
-    createTime: string;
-    visitCount: number;
-    isExpired: boolean;
-    token?: string;
-  };
+  shareCode: string;
+  expireTime: string;
+  hasPassword: boolean;
+  fileId: number;
+  filename: string;
+  fileSize: number;
+  createTime: string;
+  visitCount: number;
+  isExpired: boolean;
+  token?: string;
 }
 
-export const accessShareWithToken = async (shareCode: string, token: string): Promise<ShareAccessResponse> => {
-  console.log('Accessing share with token');
-  const response = await fetch(`${API_BASE_URL}/shares/${shareCode}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": token ? `${shareCode}:${token}` : ''
-    },
-    credentials: 'include'
-  });
-
-  const data = await response.json();
-  console.log('Access response:', data);
-  
-  if (!response.ok && response.status !== 404) {
-    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
-  }
-  
-  return data;
-};
-
-export const accessShareWithPassword = async (shareCode: string, password: string): Promise<ShareAccessResponse> => {
-  console.log('Accessing share with password');
-  const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/verification`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ password }),
-    credentials: 'include'
-  });
-
-  const data = await response.json();
-  console.log('Access response:', data);
-  
-  if (!response.ok && response.status !== 404) {
-    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
-  }
-  
-  return data;
-};
-
-export const downloadSharedFile = async (shareCode: string, token: string, originalFilename: string): Promise<void> => {
-  try {
-    console.log('Downloading file with shareCode:', shareCode);
-    const response = await fetch(`${API_BASE_URL}/shares/${shareCode}/content`, {
-      method: "GET",
+/**
+ * 使用 Token 访问分享文件
+ * @returns ApiResponse 包含 code, message, data (ShareAccessResponse)
+ */
+export const accessShareWithToken = async (
+  shareCode: string,
+  token: string
+): Promise<ApiResponse<ShareAccessResponse>> => {
+  return apiRequest<ShareAccessResponse>(
+    `/shares/${shareCode}`,
+    {
+      method: 'POST',
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": token ? `${shareCode}:${token}` : ''
+        'Content-Type': 'application/json',
+        'Authorization': token ? `${shareCode}:${token}` : ''
       },
-    });
-
-    if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error('原文件已经被删除');
-      }
-      throw new Error(`下载失败: ${response.status} ${response.statusText}`);
+      credentials: 'include'
     }
+  );
+};
 
+/**
+ * 使用密码访问分享文件
+ * @returns ApiResponse 包含 code, message, data (ShareAccessResponse)
+ */
+export const accessShareWithPassword = async (
+  shareCode: string,
+  password: string
+): Promise<ApiResponse<ShareAccessResponse>> => {
+  return apiRequest<ShareAccessResponse>(
+    `/shares/${shareCode}/verification`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+      credentials: 'include'
+    }
+  );
+};
+
+export const downloadSharedFile = async (
+  shareCode: string,
+  token: string,
+  originalFilename: string
+): Promise<ApiResponse<null>> => {
+  try {
+    if (!token) {
+      return { code: 401, message: '未授权，请携带有效的访问令牌', data: null };
+    }
+    const response = await fetch(`/api/shares/${shareCode}/content`, {
+      method: 'GET',
+      headers: { 'Authorization': token }
+    });
+    if (!response.ok) {
+      // 解析错误JSON
+      let errorMessage: string;
+      try {
+        const errJson = await response.json();
+        errorMessage = errJson.message;
+      } catch {
+        errorMessage = `下载失败(${response.status})`;
+      }
+      return { code: response.status, message: errorMessage, data: null };
+    }
     const blob = await response.blob();
-    console.log('File blob received:', blob);
-
     const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
     a.download = originalFilename;
     document.body.appendChild(a);
     a.click();
+    a.remove();
     window.URL.revokeObjectURL(url);
-    document.body.removeChild(a);
-  } catch (error) {
-    console.error('Download error:', error);
-    throw error;
+    return { code: 200, message: '文件下载成功', data: null };
+  } catch (error: any) {
+    console.error('downloadSharedFile网络错误:', error);
+    return { code: 500, message: error.message || '下载失败，网络连接错误', data: null };
   }
-}; 
+};

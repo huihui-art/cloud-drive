@@ -9,10 +9,8 @@ import {
   CircularProgress,
   List,
   ListItem,
-  ListItemText,
   Divider,
   Chip,
-  Stack,
 } from '@mui/material';
 import { accessShareWithPassword, accessShareWithToken, ShareAccessResponse, downloadSharedFile } from '../services/fileApi';
 import { formatFileSize, formatDate } from '../utils/formatters';
@@ -23,7 +21,7 @@ const ShareAccessPage: React.FC = () => {
   const { shareCode } = useParams<{ shareCode: string }>();
   console.log('ShareAccessPage mounted, shareCode:', shareCode);
 
-  const [fileInfo, setFileInfo] = useState<ShareAccessResponse['data'] | null>(null);
+  const [fileInfo, setFileInfo] = useState<ShareAccessResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -53,11 +51,6 @@ const ShareAccessPage: React.FC = () => {
     const token = cookie.split('=')[1];
     console.log('Extracted token:', token);
     return token;
-  };
-
-  // 设置指定分享的 token
-  const setShareToken = (code: string, token: string) => {
-    document.cookie = `share_token_${code}=${token}; path=/; max-age=86400`; // 24小时过期
   };
 
   // 清除指定分享的 token
@@ -97,26 +90,29 @@ const ShareAccessPage: React.FC = () => {
       if (response.code === 200) {
         setFileInfo(response.data);
         setShowPasswordInput(false);
-        // 如果响应中有新的 token，更新 cookie
-        if (response.data.token) {
-          console.log('Updating token for share:', shareCode, 'new token:', response.data.token);
-          setShareToken(shareCode!, response.data.token);
-        }
       } else if (response.code === 404) {
         // 处理文件不存在的情况
         setFileNotFound(true);
         clearShareToken(shareCode!);
         setShowPasswordInput(false);
       } else {
-        // 任何其他非 200 的响应都显示密码输入框，并清除对应的 token
+        // 其他错误，显示密码输入框，并清除对应的 token
         clearShareToken(shareCode!);
         setShowPasswordInput(true);
+        // 如果有错误消息，显示它
+        if (response.message) {
+          setError(response.message);
+        }
       }
     } catch (err) {
       console.error('Access with token error:', err);
       // 任何错误都显示密码输入框，并清除对应的 token
       clearShareToken(shareCode!);
       setShowPasswordInput(true);
+      // 显示错误消息
+      if (err instanceof Error) {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
       isMountedRef.current = false;
@@ -134,26 +130,18 @@ const ShareAccessPage: React.FC = () => {
       if (response.code === 200) {
         setFileInfo(response.data);
         setShowPasswordInput(false);
-        
-        // 成功输入密码后，保存对应分享的 token
-        if (response.data.token) {
-          console.log('Saving token for share:', shareCode, 'token:', response.data.token);
-          setShareToken(shareCode!, response.data.token);
-        }
       } else if (response.code === 404) {
         // 处理文件不存在的情况
         setFileNotFound(true);
         setShowPasswordInput(false);
       } else {
-        throw new Error(response.message || '密码验证失败');
+        // 使用后端返回的错误消息
+        setError(response.message);
       }
     } catch (err) {
       console.error('Password access error:', err);
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('密码验证失败');
-      }
+      // 使用错误对象的message属性，这包含了后端返回的消息
+      setError(err instanceof Error ? err.message : '请求失败');
     } finally {
       setLoading(false);
     }
@@ -168,25 +156,27 @@ const ShareAccessPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      console.log('Starting download');
 
       // 获取分享 token
       const token = getShareToken(shareCode!);
-      console.log('Token for download:', token);
       if (!token) {
         setError('下载失败：缺少访问令牌');
         return;
       }
 
-      await downloadSharedFile(shareCode!, token, fileInfo.filename);
-      setSuccess('文件下载成功');
+      const res = await downloadSharedFile(shareCode!, token, fileInfo.filename);
+      if (res.code === 200) {
+        setSuccess('文件下载成功');
+      } else {
+        setError(res.message);
+      }
 
     } catch (err) {
       console.error('Download error:', err);
       if (err instanceof Error && err.message === '原文件已经被删除') {
         setFileNotFound(true);
       } else {
-        setError(err instanceof Error ? err.message : '下载失败');
+        setError(err instanceof Error ? err.message : '请求失败');
       }
     } finally {
       setLoading(false);
@@ -322,7 +312,7 @@ const ShareAccessPage: React.FC = () => {
                   <Box sx={{ mr: 1.5, display: 'flex', alignItems: 'center' }}>
                     {getFileIcon(fileInfo.filename, false, { fontSize: 'large' })}
                   </Box>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-all' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-all', maxWidth: '90%' }}>
                     {fileInfo.filename}
                   </Typography>
                 </Box>
@@ -334,7 +324,7 @@ const ShareAccessPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">文件大小</Typography>
                       </Box>
                       <Box sx={{ width: '70%' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatFileSize(fileInfo.fileSize)}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatFileSize(fileInfo.fileSize)}</Typography>
                       </Box>
                     </Box>
                   </ListItem>
@@ -345,7 +335,7 @@ const ShareAccessPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">访问次数</Typography>
                       </Box>
                       <Box sx={{ width: '70%' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{fileInfo.visitCount}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fileInfo.visitCount}</Typography>
                       </Box>
                     </Box>
                   </ListItem>
@@ -356,7 +346,7 @@ const ShareAccessPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">创建时间</Typography>
                       </Box>
                       <Box sx={{ width: '70%' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatDate(fileInfo.createTime)}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatDate(fileInfo.createTime)}</Typography>
                       </Box>
                     </Box>
                   </ListItem>
@@ -367,7 +357,7 @@ const ShareAccessPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">过期时间</Typography>
                       </Box>
                       <Box sx={{ width: '70%' }}>
-                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatDate(fileInfo.expireTime)}</Typography>
+                        <Typography variant="body1" sx={{ fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatDate(fileInfo.expireTime)}</Typography>
                       </Box>
                     </Box>
                   </ListItem>

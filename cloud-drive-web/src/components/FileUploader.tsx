@@ -34,6 +34,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ onFilesUploaded }) => {
                 body: formData,
               });
 
+              // 无论状态码如何，都尝试读取响应体
               const data = await response.json();
               
               if (data.code === 200) {
@@ -42,10 +43,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({ onFilesUploaded }) => {
                   onFilesUploaded([file as unknown as File]);
                 }
               } else {
-                error(data.message);
+                // 始终使用后端返回的message字段
+                error(data.message || '上传失败');
               }
             } catch (err) {
-              error('上传失败');
+              // 处理网络错误
+              error('上传失败，请检查网络连接');
             }
           },
           revert: null,

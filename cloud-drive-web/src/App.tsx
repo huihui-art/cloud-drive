@@ -7,7 +7,6 @@ import PrivateRoute from './components/PrivateRoute';
 import Layout from './components/Layout';
 import './App.css';
 import { useEffect } from 'react';
-import { setNavigate } from './utils/request';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import theme from './theme';
 
@@ -17,9 +16,6 @@ const AppContent = () => {
 
   // 立即设置 navigate 函数
   useEffect(() => {
-    console.log('Setting navigate function');
-    setNavigate(navigate);
-    
     // 检查是否有 token
     const token = localStorage.getItem('token');
     if (!token && window.location.pathname !== '/login' && !window.location.pathname.startsWith('/share/')) {

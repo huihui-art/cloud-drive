@@ -10,6 +10,7 @@ import {
   shareFile as shareFileApi,
   cancelShare as cancelShareApi,
 } from "../services/fileApi";
+import { handleApiResponse } from "../utils/apiClient";
 
 /**
  * 自定义 Hook，用于管理文件列表的状态和操作。
@@ -40,7 +41,13 @@ export function useFiles() {
       setFiles(data || []);
       setError(null);
     } catch (err: any) {
-      setError(err.message || "获取文件列表失败");
+      // 如果未登录或未授权，跳转登录
+      if (err.message === '未登录' || err.message === '未授权') {
+        window.location.href = '/login';
+        return;
+      }
+      setError(err.message);
+      setFiles([]);
     } finally {
       setLoading(false);
     }
@@ -57,12 +64,17 @@ export function useFiles() {
     async (file: File, parentId?: number) => {
       try {
         setLoading(true);
-        await uploadFileApi(file, parentId);
-        await fetchFiles(parentId);
-        setError(null);
-        return true;
+        const response = await uploadFileApi(file, parentId);
+        console.log(response);
+        const success = handleApiResponse(response, setError);
+        if (success) {
+          await fetchFiles(parentId);
+        }
+        return success;
       } catch (err: any) {
-        setError(err.message || "上传失败");
+        console.error('Upload error:', err);
+        // 如果是业务错误，显示后端返回的消息，否则显示网络错误提示
+        setError(err instanceof Error ? err.message : '上传失败：网络连接错误或服务器无响应');
         return false;
       } finally {
         setLoading(false);
@@ -80,11 +92,13 @@ export function useFiles() {
   const downloadFile = useCallback(async (file: FileInfo) => {
     try {
       setLoading(true);
-      await downloadFileApi(file.id, file.originalFilename);
-      setError(null);
-      return true;
+      const token = localStorage.getItem('token') || undefined;
+      const response = await downloadFileApi(String(file.id), file.originalFilename, token);
+      
+      return handleApiResponse(response, setError);
     } catch (err: any) {
-      setError(err.message || "下载失败");
+      console.error('Download network error:', err);
+      setError("下载失败：网络连接错误或服务器无响应");
       return false;
     } finally {
       setLoading(false);
@@ -101,12 +115,15 @@ export function useFiles() {
     async (fileId: number) => {
       try {
         setLoading(true);
-        await deleteFileApi(fileId);
-        await fetchFiles();
-        setError(null);
-        return true;
+        const response = await deleteFileApi(fileId);
+        const success = handleApiResponse(response, setError);
+        if (success) {
+          await fetchFiles();
+        }
+        return success;
       } catch (err: any) {
-        setError(err.message || "删除失败");
+        console.error('Delete network error:', err);
+        setError("删除失败：网络连接错误或服务器无响应");
         return false;
       } finally {
         setLoading(false);
@@ -130,9 +147,8 @@ export function useFiles() {
         await fetchFiles();
         setError(null);
         return true;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "重命名失败";
-        setError(errorMessage);
+      } catch (err: any) {
+        setError(err.message);
         return false;
       } finally {
         setLoading(false);
@@ -153,9 +169,9 @@ export function useFiles() {
       setFiles(data || []);
       setPage(0);
       setError(null);
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "搜索失败";
-      setError(errorMessage);
+    } catch (err: any) {
+      setError(err.message);
+      setFiles([]);
     } finally {
       setLoading(false);
     }
@@ -173,12 +189,12 @@ export function useFiles() {
     async (fileId: number, expireTime: string, password?: string) => {
       try {
         setLoading(true);
-        const result = await shareFileApi(fileId, expireTime, password);
-        setError(null);
-        return result;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "分享失败";
-        setError(errorMessage);
+        const response = await shareFileApi(fileId, expireTime, password);
+        const success = handleApiResponse(response, setError);
+        return success ? response.data : null;
+      } catch (err: any) {
+        console.error('Share network error:', err);
+        setError("分享失败：网络连接错误或服务器无响应");
         return null;
       } finally {
         setLoading(false);
@@ -193,20 +209,22 @@ export function useFiles() {
    * @param shareCode - 分享码。
    * @returns 取消成功返回 true，失败返回 false。
    */
-  const cancelShare = useCallback(async (shareCode: string) => {
-    try {
-      setLoading(true);
-      await cancelShareApi(shareCode);
-      setError(null);
-      return true;
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "取消分享失败";
-      setError(errorMessage);
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const cancelShare = useCallback(
+    async (shareCode: string) => {
+      try {
+        setLoading(true);
+        const response = await cancelShareApi(shareCode);
+        return handleApiResponse(response, setError);
+      } catch (error) {
+        console.error('Cancel share network error:', error);
+        setError("取消分享失败：网络连接错误或服务器无响应");
+        return false;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [setError]
+  );
 
   /**
    * 处理页码变化的函数。

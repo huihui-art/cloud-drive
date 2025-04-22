@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box,
   Typography,
@@ -18,7 +18,7 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ShareIcon from '@mui/icons-material/Share';
-import { getSharedFiles, cancelShare } from '../services/fileApi';
+import { getSharedFiles as getSharedFilesApi, cancelShare as cancelShareApiHook } from '../services/fileApi';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import NotificationAlert from '../components/NotificationAlert';
 
@@ -44,26 +44,60 @@ const SharedFilesPage: React.FC = () => {
   const [selectedShare, setSelectedShare] = useState<SharedFile | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const fetchSharedFiles = async () => {
+  const fetchSharedFiles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await getSharedFiles();
-      setFiles(data);
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('网络错误，请稍后重试');
+      const response = await getSharedFilesApi();
+      if (response.code === 401) {
+        window.location.href = '/login';
+        return;
       }
+      if (response.code === 200 && Array.isArray(response.data)) {
+        setFiles(response.data);
+      } else {
+        setFiles([]);
+        if (response.message) {
+          setError(response.message);
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '请求失败');
+      setFiles([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchSharedFiles();
-  }, []);
+  }, [fetchSharedFiles]);
+
+  const handleCancelShare = useCallback(async (shareCode: string) => {
+    setLoading(true);
+    try {
+      const response = await cancelShareApiHook(shareCode);
+      if (response.code === 401) {
+        window.location.href = '/login';
+        return false;
+      }
+      if (response.code === 200) {
+        setError(null);
+        await fetchSharedFiles();
+        setSuccess('分享取消成功');
+        setTimeout(() => setSuccess(null), 3000);
+        return true;
+      } else {
+        setError(response.message);
+        return false;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '取消分享失败');
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchSharedFiles]);
 
   const handleChangePage = (event: unknown, newPage: number) => {
     setPage(newPage);
@@ -84,21 +118,6 @@ const SharedFilesPage: React.FC = () => {
     });
   };
 
-  const handleCancelShare = async (shareCode: string) => {
-    try {
-      await cancelShare(shareCode);
-      await fetchSharedFiles();
-      setSuccess('分享取消成功');
-      setTimeout(() => setSuccess(null), 3000);
-    } catch (err) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('取消分享失败，请稍后重试');
-      }
-    }
-  };
-
   const handleConfirmOpen = (file: SharedFile) => {
     setSelectedShare(file);
     setConfirmOpen(true);
@@ -111,8 +130,10 @@ const SharedFilesPage: React.FC = () => {
 
   const handleConfirmCancel = async () => {
     if (selectedShare) {
-      await handleCancelShare(selectedShare.shareCode);
-      handleConfirmClose();
+      const success = await handleCancelShare(selectedShare.shareCode);
+      if (success) {
+        handleConfirmClose();
+      }
     }
   };
 

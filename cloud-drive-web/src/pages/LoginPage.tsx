@@ -22,8 +22,8 @@ const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     setLoading(true);
+    setError('');
 
     try {
       const response = await fetch('/api/user/login', {
@@ -40,10 +40,10 @@ const LoginPage: React.FC = () => {
         localStorage.setItem('token', `${data.data}`);
         navigate('/files');
       } else {
-        setError(data.message || '登录失败');
+        setError(data.message || '请求失败');
       }
     } catch (err) {
-      setError('网络错误，请稍后重试');
+      setError('请求失败，请检查网络连接');
     } finally {
       setLoading(false);
     }
