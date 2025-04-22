@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Box, Typography, Paper, TableContainer } from '@mui/material';
+import { Box, Typography, Paper, Divider, useTheme } from '@mui/material';
 import FileListTable from '../components/FileListTable';
 import FileUploadButton from '../components/FileUploadButton';
 import FileSearchBar from '../components/FileSearchBar';
@@ -10,8 +10,10 @@ import NotificationAlert from '../components/NotificationAlert';
 import { useFiles } from '../hooks/useFiles';
 import { useDialog } from '../hooks/useDialog';
 import { FileInfo } from '../types/file';
+import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 const FilesPage: React.FC = () => {
+  const theme = useTheme();
   const {
     files,
     loading,
@@ -80,10 +82,42 @@ const FilesPage: React.FC = () => {
   }, [downloadFile, showSuccess]);
 
   return (
-    <Box sx={{ position: "relative", minHeight: "100%" }}>
-      <Typography variant="h5" component="h2" gutterBottom>
-        文件列表
-      </Typography>
+    <Box 
+      sx={{ 
+        position: "relative", 
+        minHeight: "100%",
+        p: { xs: 2, sm: 3 },
+        bgcolor: 'background.default',
+        borderRadius: 2
+      }}
+    >
+      <Box 
+        sx={{ 
+          display: 'flex', 
+          alignItems: 'center',
+          mb: 2
+        }}
+      >
+        <CloudUploadIcon 
+          sx={{ 
+            color: 'primary.main', 
+            mr: 1, 
+            fontSize: 32 
+          }} 
+        />
+        <Typography 
+          variant="h4" 
+          component="h1" 
+          sx={{ 
+            fontWeight: 600,
+            color: 'primary.dark'
+          }}
+        >
+          我的云盘
+        </Typography>
+      </Box>
+      
+      <Divider sx={{ mb: 3, bgcolor: 'primary.light' }} />
 
       <NotificationAlert
         error={error}
@@ -91,10 +125,17 @@ const FilesPage: React.FC = () => {
         clearError={() => setError(null)}
       />
 
-      <FileSearchBar onSearch={searchFiles} />
+      <Paper 
+        sx={{ 
+          p: 2, 
+          mt: 3,
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
+          borderRadius: 3
+        }}
+      >
+        <FileSearchBar onSearch={searchFiles} />
 
-      <Paper>
-        <TableContainer sx={{ mt: 2 }}>
+        <Box sx={{ mt: 3 }}>
           <FileListTable
             files={files}
             loading={loading}
@@ -104,7 +145,7 @@ const FilesPage: React.FC = () => {
             onRenameClick={openRenameDialog}
             onShareClick={openShareDialog}
           />
-        </TableContainer>
+        </Box>
       </Paper>
 
       <FileUploadButton

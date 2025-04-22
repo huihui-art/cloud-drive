@@ -104,6 +104,11 @@ public class ShareServiceImpl implements ShareService {
             );
         }
         
+        // 检查文件是否存在且未被删除
+        FileInfo fileInfo = shareRecord.getFile();
+        ExceptionUtil.throwIfNull(fileInfo, ErrorCode.FILE_NOT_FOUND);
+        ExceptionUtil.throwIf(fileInfo.getIsDeleted(), ErrorCode.FILE_NOT_FOUND);
+        
         // 更新访问次数
         shareRecordRepository.incrementVisitCount(shareRecord.getId());
         
@@ -204,6 +209,12 @@ public class ShareServiceImpl implements ShareService {
         
         ShareRecord shareRecord = shareRecordRepository.findByShareCode(shareCode)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SHARE_NOT_FOUND));
+                
+        // 检查文件是否存在且未被删除
+        FileInfo fileInfo = shareRecord.getFile();
+        ExceptionUtil.throwIfNull(fileInfo, ErrorCode.FILE_NOT_FOUND);
+        ExceptionUtil.throwIf(fileInfo.getIsDeleted(), ErrorCode.FILE_NOT_FOUND);
+        
         shareRecord.setVisitCount(shareRecord.getVisitCount() + 1);
         shareRecordRepository.save(shareRecord);
         

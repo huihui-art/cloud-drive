@@ -127,12 +127,13 @@ export const accessShareWithToken = async (shareCode: string, token: string): Pr
     credentials: 'include'
   });
 
-  if (!response.ok) {
-    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
-  }
-
   const data = await response.json();
   console.log('Access response:', data);
+  
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
+  }
+  
   return data;
 };
 
@@ -147,12 +148,13 @@ export const accessShareWithPassword = async (shareCode: string, password: strin
     credentials: 'include'
   });
 
-  if (!response.ok) {
-    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
-  }
-
   const data = await response.json();
   console.log('Access response:', data);
+  
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`访问失败: ${response.status} ${response.statusText}`);
+  }
+  
   return data;
 };
 
@@ -168,6 +170,9 @@ export const downloadSharedFile = async (shareCode: string, token: string, origi
     });
 
     if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('原文件已经被删除');
+      }
       throw new Error(`下载失败: ${response.status} ${response.statusText}`);
     }
 

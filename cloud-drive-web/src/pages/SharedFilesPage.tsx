@@ -14,10 +14,13 @@ import {
   TablePagination,
   Chip,
   IconButton,
+  Divider,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ShareIcon from '@mui/icons-material/Share';
 import { getSharedFiles, cancelShare } from '../services/fileApi';
 import ConfirmationDialog from '../components/ConfirmationDialog';
+import NotificationAlert from '../components/NotificationAlert';
 
 interface SharedFile {
   shareCode: string;
@@ -34,7 +37,8 @@ interface SharedFile {
 const SharedFilesPage: React.FC = () => {
   const [files, setFiles] = useState<SharedFile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [selectedShare, setSelectedShare] = useState<SharedFile | null>(null);
@@ -42,7 +46,7 @@ const SharedFilesPage: React.FC = () => {
 
   const fetchSharedFiles = async () => {
     setLoading(true);
-    setError('');
+    setError(null);
     try {
       const data = await getSharedFiles();
       setFiles(data);
@@ -84,6 +88,8 @@ const SharedFilesPage: React.FC = () => {
     try {
       await cancelShare(shareCode);
       await fetchSharedFiles();
+      setSuccess('分享取消成功');
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       if (err instanceof Error) {
         setError(err.message);
@@ -111,19 +117,58 @@ const SharedFilesPage: React.FC = () => {
   };
 
   return (
-    <Box sx={{ position: "relative", minHeight: "100%" }}>
-      <Typography variant="h5" component="h2" gutterBottom>
-        我的分享
-      </Typography>
+    <Box 
+      sx={{ 
+        position: "relative", 
+        minHeight: "100%",
+        p: { xs: 2, sm: 3 },
+        bgcolor: 'background.default',
+        borderRadius: 2
+      }}
+    >
+      <Box 
+        sx={{ 
+          display: 'flex', 
+          alignItems: 'center',
+          mb: 2
+        }}
+      >
+        <ShareIcon 
+          sx={{ 
+            color: 'primary.main', 
+            mr: 1, 
+            fontSize: 32 
+          }} 
+        />
+        <Typography 
+          variant="h4" 
+          component="h1" 
+          sx={{ 
+            fontWeight: 600,
+            color: 'primary.dark'
+          }}
+        >
+          我的分享
+        </Typography>
+      </Box>
+      
+      <Divider sx={{ mb: 3, bgcolor: 'primary.light' }} />
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error}
-        </Alert>
-      )}
+      <NotificationAlert
+        error={error}
+        success={success}
+        clearError={() => setError(null)}
+      />
 
-      <Paper>
-        <TableContainer sx={{ mt: 2 }}>
+      <Paper
+        sx={{ 
+          p: 2, 
+          mt: 3,
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
+          borderRadius: 3
+        }}
+      >
+        <TableContainer>
           <Table>
             <TableHead>
               <TableRow>
@@ -140,7 +185,7 @@ const SharedFilesPage: React.FC = () => {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center">
-                    <CircularProgress />
+                    <CircularProgress sx={{ color: 'primary.main' }} />
                   </TableCell>
                 </TableRow>
               ) : files.length === 0 ? (
@@ -154,7 +199,20 @@ const SharedFilesPage: React.FC = () => {
                   .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                   .map((file) => (
                     <TableRow key={file.shareCode}>
-                      <TableCell>{file.filename}</TableCell>
+                      <TableCell>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            maxWidth: { xs: '120px', sm: '200px', md: '300px' },
+                            display: 'inline-block'
+                          }}
+                        >
+                          {file.filename}
+                        </Typography>
+                      </TableCell>
                       <TableCell align="right">{file.visitCount}</TableCell>
                       <TableCell align="right">{formatDate(file.createTime)}</TableCell>
                       <TableCell align="right">{formatDate(file.expireTime)}</TableCell>
@@ -163,6 +221,9 @@ const SharedFilesPage: React.FC = () => {
                           label={file.hasPassword ? "有密码" : "无密码"}
                           color={file.hasPassword ? "primary" : "default"}
                           size="small"
+                          sx={{
+                            fontWeight: 500
+                          }}
                         />
                       </TableCell>
                       <TableCell align="right">
@@ -170,6 +231,9 @@ const SharedFilesPage: React.FC = () => {
                           label={file.isExpired ? "已过期" : "有效"}
                           color={file.isExpired ? "error" : "success"}
                           size="small"
+                          sx={{
+                            fontWeight: 500
+                          }}
                         />
                       </TableCell>
                       <TableCell align="right">
@@ -194,6 +258,8 @@ const SharedFilesPage: React.FC = () => {
             page={page}
             onPageChange={handleChangePage}
             onRowsPerPageChange={handleChangeRowsPerPage}
+            labelRowsPerPage="每页行数:"
+            labelDisplayedRows={({ from, to, count }) => `${from}-${to} / 共${count}条`}
           />
         </TableContainer>
       </Paper>

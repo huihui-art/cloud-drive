@@ -22,8 +22,7 @@ public class CommonConstants {
      */
     public static class File {
         public static final String SLASH = "/";
-        public static final String ANONYMOUS_USER_PREFIX = "anonymous_";
-        public static final String USER_PREFIX = "user_";
+        public static final String FILE_PATH_PREFIX = "user_";
     }
     
     /**

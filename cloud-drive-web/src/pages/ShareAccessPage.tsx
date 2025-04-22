@@ -11,10 +11,13 @@ import {
   ListItem,
   ListItemText,
   Divider,
+  Chip,
+  Stack,
 } from '@mui/material';
 import { accessShareWithPassword, accessShareWithToken, ShareAccessResponse, downloadSharedFile } from '../services/fileApi';
 import { formatFileSize, formatDate } from '../utils/formatters';
 import NotificationAlert from '../components/NotificationAlert';
+import { getFileIcon } from '../utils/fileIcons.tsx';
 
 const ShareAccessPage: React.FC = () => {
   const { shareCode } = useParams<{ shareCode: string }>();
@@ -26,6 +29,7 @@ const ShareAccessPage: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [showPasswordInput, setShowPasswordInput] = useState(false);
+  const [fileNotFound, setFileNotFound] = useState(false);
   const isMountedRef = useRef(false);
   const hasInitializedRef = useRef(false);
 
@@ -81,6 +85,7 @@ const ShareAccessPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
+      setFileNotFound(false);
       
       // 获取对应分享的 token
       const token = getShareToken(shareCode!);
@@ -97,8 +102,13 @@ const ShareAccessPage: React.FC = () => {
           console.log('Updating token for share:', shareCode, 'new token:', response.data.token);
           setShareToken(shareCode!, response.data.token);
         }
+      } else if (response.code === 404) {
+        // 处理文件不存在的情况
+        setFileNotFound(true);
+        clearShareToken(shareCode!);
+        setShowPasswordInput(false);
       } else {
-        // 任何非 200 的响应都显示密码输入框，并清除对应的 token
+        // 任何其他非 200 的响应都显示密码输入框，并清除对应的 token
         clearShareToken(shareCode!);
         setShowPasswordInput(true);
       }
@@ -117,6 +127,7 @@ const ShareAccessPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
+      setFileNotFound(false);
       const response = await accessShareWithPassword(shareCode!, password);
       console.log('Password access response:', response);
       
@@ -129,6 +140,10 @@ const ShareAccessPage: React.FC = () => {
           console.log('Saving token for share:', shareCode, 'token:', response.data.token);
           setShareToken(shareCode!, response.data.token);
         }
+      } else if (response.code === 404) {
+        // 处理文件不存在的情况
+        setFileNotFound(true);
+        setShowPasswordInput(false);
       } else {
         throw new Error(response.message || '密码验证失败');
       }
@@ -168,118 +183,211 @@ const ShareAccessPage: React.FC = () => {
 
     } catch (err) {
       console.error('Download error:', err);
-      setError(err instanceof Error ? err.message : '下载失败');
+      if (err instanceof Error && err.message === '原文件已经被删除') {
+        setFileNotFound(true);
+      } else {
+        setError(err instanceof Error ? err.message : '下载失败');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (!fileInfo && !showPasswordInput) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <NotificationAlert
-          error="文件不存在或已被删除"
-          success={null}
-          clearError={() => setError(null)}
-        />
-      </Box>
-    );
-  }
-
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h5" component="h2" gutterBottom>
-        分享文件访问
-      </Typography>
+    <Box sx={{ 
+      p: 3, 
+      minHeight: '100vh',
+      bgcolor: 'background.default',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center'
+    }}>
+      {loading ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+          <CircularProgress sx={{ color: 'primary.main' }} />
+        </Box>
+      ) : fileNotFound ? (
+        <Paper 
+          elevation={3} 
+          sx={{ 
+            p: 4, 
+            maxWidth: 600, 
+            textAlign: 'center',
+            borderTop: '4px solid',
+            borderColor: 'error.main',
+            bgcolor: 'background.paper'
+          }}
+        >
+          <Typography variant="h5" sx={{ color: 'error.main', fontWeight: 600, mb: 2 }} gutterBottom>
+            文件不存在或已被删除
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            您访问的分享文件可能已经被删除或分享链接已失效。
+          </Typography>
+        </Paper>
+      ) : !fileInfo && !showPasswordInput ? (
+        <Box sx={{ p: 3 }}>
+          <NotificationAlert
+            error={error}
+            success={success}
+            clearError={() => setError(null)}
+          />
+        </Box>
+      ) : (
+        <>
+          <Typography 
+            variant="h4" 
+            component="h1" 
+            gutterBottom 
+            sx={{ 
+              color: 'primary.dark', 
+              mb: 4, 
+              fontWeight: 600,
+              textAlign: 'center' 
+            }}
+          >
+            云盘分享文件访问
+          </Typography>
 
-      <NotificationAlert
-        error={error}
-        success={success}
-        clearError={() => setError(null)}
-      />
+          <NotificationAlert
+            error={error}
+            success={success}
+            clearError={() => setError(null)}
+          />
 
-      <Paper sx={{ p: 3, maxWidth: 600, mx: 'auto' }}>
-        {showPasswordInput ? (
-          <>
-            <Typography variant="h6" gutterBottom>
-              请输入访问密码
-            </Typography>
-            <TextField
-              fullWidth
-              label="密码"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              sx={{ mb: 2 }}
-            />
-            <Button
-              variant="contained"
-              onClick={handlePasswordSubmit}
-              disabled={!password}
-            >
-              确认
-            </Button>
-          </>
-        ) : fileInfo ? (
-          <>
-            <Typography variant="h6" gutterBottom>
-              文件名：{fileInfo.filename}
-            </Typography>
-            <List>
-              <ListItem>
-                <ListItemText
-                  primary="文件大小"
-                  secondary={formatFileSize(fileInfo.fileSize)}
+          <Paper 
+            sx={{ 
+              p: 4, 
+              maxWidth: 600, 
+              width: '100%', 
+              mx: 'auto',
+              borderRadius: 3,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
+              bgcolor: 'background.paper'
+            }}
+          >
+            {showPasswordInput ? (
+              <>
+                <Typography variant="h6" gutterBottom sx={{ color: 'primary.dark', fontWeight: 600, mb: 3 }}>
+                  请输入访问密码
+                </Typography>
+                <TextField
+                  fullWidth
+                  label="密码"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  sx={{ mb: 3 }}
+                  variant="outlined"
                 />
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  primary="访问次数"
-                  secondary={fileInfo.visitCount}
-                />
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  primary="创建时间"
-                  secondary={formatDate(fileInfo.createTime)}
-                />
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  primary="过期时间"
-                  secondary={formatDate(fileInfo.expireTime)}
-                />
-              </ListItem>
-              <Divider />
-              <ListItem>
-                <ListItemText
-                  primary="状态"
-                  secondary={fileInfo.isExpired ? '已过期' : '有效'}
-                />
-              </ListItem>
-            </List>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={handleDownload}
-              sx={{ mt: 2 }}
-            >
-              下载文件
-            </Button>
-          </>
-        ) : null}
-      </Paper>
+                <Button
+                  variant="contained"
+                  color="primary"
+                  onClick={handlePasswordSubmit}
+                  disabled={!password}
+                  fullWidth
+                  sx={{ py: 1.2 }}
+                >
+                  确认
+                </Button>
+              </>
+            ) : fileInfo ? (
+              <>
+                <Box sx={{ display: 'flex', alignItems: 'center', mb: 3 }}>
+                  <Typography variant="h6" sx={{ color: 'primary.dark', fontWeight: 600, flexGrow: 1 }}>
+                    文件信息
+                  </Typography>
+                  {fileInfo.isExpired && (
+                    <Chip 
+                      label="已过期" 
+                      color="error" 
+                      size="small"
+                      sx={{ fontWeight: 500 }}
+                    />
+                  )}
+                </Box>
+                
+                <Box 
+                  sx={{ 
+                    bgcolor: 'primary.light', 
+                    color: 'primary.dark', 
+                    p: 2, 
+                    borderRadius: 2, 
+                    mb: 3,
+                    display: 'flex',
+                    alignItems: 'center'
+                  }}
+                >
+                  <Box sx={{ mr: 1.5, display: 'flex', alignItems: 'center' }}>
+                    {getFileIcon(fileInfo.filename, false, { fontSize: 'large' })}
+                  </Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-all' }}>
+                    {fileInfo.filename}
+                  </Typography>
+                </Box>
+                
+                <List sx={{ mb: 3 }}>
+                  <ListItem sx={{ px: 0, py: 1.5 }}>
+                    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center' }}>
+                      <Box sx={{ width: '30%' }}>
+                        <Typography variant="body2" color="text.secondary">文件大小</Typography>
+                      </Box>
+                      <Box sx={{ width: '70%' }}>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatFileSize(fileInfo.fileSize)}</Typography>
+                      </Box>
+                    </Box>
+                  </ListItem>
+                  <Divider />
+                  <ListItem sx={{ px: 0, py: 1.5 }}>
+                    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center' }}>
+                      <Box sx={{ width: '30%' }}>
+                        <Typography variant="body2" color="text.secondary">访问次数</Typography>
+                      </Box>
+                      <Box sx={{ width: '70%' }}>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{fileInfo.visitCount}</Typography>
+                      </Box>
+                    </Box>
+                  </ListItem>
+                  <Divider />
+                  <ListItem sx={{ px: 0, py: 1.5 }}>
+                    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center' }}>
+                      <Box sx={{ width: '30%' }}>
+                        <Typography variant="body2" color="text.secondary">创建时间</Typography>
+                      </Box>
+                      <Box sx={{ width: '70%' }}>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatDate(fileInfo.createTime)}</Typography>
+                      </Box>
+                    </Box>
+                  </ListItem>
+                  <Divider />
+                  <ListItem sx={{ px: 0, py: 1.5 }}>
+                    <Box sx={{ display: 'flex', width: '100%', alignItems: 'center' }}>
+                      <Box sx={{ width: '30%' }}>
+                        <Typography variant="body2" color="text.secondary">过期时间</Typography>
+                      </Box>
+                      <Box sx={{ width: '70%' }}>
+                        <Typography variant="body1" sx={{ fontWeight: 500 }}>{formatDate(fileInfo.expireTime)}</Typography>
+                      </Box>
+                    </Box>
+                  </ListItem>
+                </List>
+                
+                <Button
+                  variant="contained"
+                  color="secondary"
+                  onClick={handleDownload}
+                  fullWidth
+                  sx={{ py: 1.2 }}
+                  disabled={fileInfo.isExpired}
+                >
+                  下载文件
+                </Button>
+              </>
+            ) : null}
+          </Paper>
+        </>
+      )}
     </Box>
   );
 };

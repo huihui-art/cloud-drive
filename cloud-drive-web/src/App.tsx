@@ -8,6 +8,8 @@ import Layout from './components/Layout';
 import './App.css';
 import { useEffect } from 'react';
 import { setNavigate } from './utils/request';
+import { ThemeProvider, CssBaseline } from '@mui/material';
+import theme from './theme';
 
 // 将路由内容移到 AppContent 组件中
 const AppContent = () => {
@@ -57,9 +59,12 @@ const AppContent = () => {
 // App 组件只负责提供 Router 上下文
 const App = () => {
   return (
-    <BrowserRouter>
-      <AppContent />
-    </BrowserRouter>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
+    </ThemeProvider>
   );
 };
 

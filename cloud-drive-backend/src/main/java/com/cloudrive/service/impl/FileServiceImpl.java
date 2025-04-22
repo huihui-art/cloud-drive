@@ -48,7 +48,7 @@ public class FileServiceImpl implements FileService {
     public String uploadFile(MultipartFile file, Long parentId) throws IOException {
         User currentUser = UserContext.getCurrentUser();
         StorageService storageService = storageServiceFactory.getStorageService();
-        String path = CommonConstants.File.USER_PREFIX + currentUser.getId();
+        String path = CommonConstants.File.FILE_PATH_PREFIX + currentUser.getId();
         if (parentId != null) {
             FileInfo parent = fileInfoRepository.findById(parentId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.FILE_NOT_FOUND));

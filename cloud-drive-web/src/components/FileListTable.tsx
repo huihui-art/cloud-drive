@@ -14,6 +14,7 @@ import {
   CircularProgress,
   TablePagination,
   Box,
+  Typography,
 } from '@mui/material';
 import {
   Download as DownloadIcon,
@@ -23,6 +24,7 @@ import {
 } from '@mui/icons-material';
 import { FileInfo, PaginationState, PaginationHandlers } from '../types/file';
 import { formatFileSize, formatDate } from '../utils/formatters';
+import { getFileIcon } from '../utils/fileIcons.tsx';
 
 interface FileListTableProps {
   files: FileInfo[];
@@ -83,7 +85,22 @@ const FileListTable: React.FC<FileListTableProps> = ({
                   <TableRow key={file.id}>
                     <TableCell>
                       <Box sx={{ display: "flex", alignItems: "center" }}>
-                        {file.filename}
+                        <Box sx={{ mr: 1, display: 'flex', alignItems: 'center' }}>
+                          {getFileIcon(file.originalFilename, file.isFolder, { fontSize: 'medium' })}
+                        </Box>
+                        <Typography 
+                          variant="body2" 
+                          component="span" 
+                          sx={{ 
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            maxWidth: { xs: '120px', sm: '200px', md: '300px', lg: '400px' },
+                            display: 'inline-block'
+                          }}
+                        >
+                          {file.filename}
+                        </Typography>
                         <IconButton
                           size="small"
                           onClick={() => onRenameClick(file)}
@@ -132,10 +149,12 @@ const FileListTable: React.FC<FileListTableProps> = ({
           page={page}
           onPageChange={handlePageChange}
           onRowsPerPageChange={handleRowsPerPageChange}
+          labelRowsPerPage="每页行数:"
+          labelDisplayedRows={({ from, to, count }) => `${from}-${to} / 共${count}条`}
         />
       </TableContainer>
     </Paper>
   );
 };
 
-export default FileListTable; 
+export default FileListTable;
