@@ -147,6 +147,11 @@ public class FileServiceImpl implements FileService {
             ErrorCode.NO_PERMISSION
         );
         
+        ExceptionUtil.throwIf(
+            fileInfo.getIsDeleted(),
+            ErrorCode.FILE_NOT_FOUND
+        );
+        
         return fileInfo;
     }
 

@@ -3,12 +3,14 @@ package com.cloudrive.common.exception;
 import cn.dev33.satoken.exception.NotLoginException;
 
 import com.cloudrive.common.result.Result;
+import com.cloudrive.common.enums.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * 全局异常处理器
@@ -46,6 +48,17 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * 文件上传大小超限异常
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Result<Void>> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e) {
+        logger.error("File upload error: file size exceeded the maximum allowed size", e);
+        return ResponseEntity
+                .status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Result.error(ErrorCode.FILE_TOO_LARGE.getHttpStatus(), ErrorCode.FILE_TOO_LARGE.getMessage()));
+    }
+
+    /**
      * 限流异常
      */
     @ExceptionHandler(RateLimitExceededException.class)
@@ -79,6 +92,8 @@ public class GlobalExceptionHandler {
             return HttpStatus.NOT_FOUND; // 资源未找到
         } else if (errorCode == 400) {
             return HttpStatus.BAD_REQUEST; // 请求参数错误
+        } else if (errorCode == 413) {
+            return HttpStatus.PAYLOAD_TOO_LARGE; // 请求实体过大
         } else if (errorCode == 429) {
             return HttpStatus.TOO_MANY_REQUESTS; // 请求频率过高
         } else if (errorCode >= 400 && errorCode < 500) {

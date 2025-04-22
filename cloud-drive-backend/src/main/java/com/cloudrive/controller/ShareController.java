@@ -120,15 +120,13 @@ public class ShareController {
                 ShareFileVO shareFile = shareService.accessShareByToken(shareCode, token);
                 return Result.success(shareFile);
             } catch (BusinessException e) {
-                // 令牌无效，继续使用密码验证
+                // 令牌无效，继续下一步验证
             }
         }
 
-        // 使用密码验证
-        ExceptionUtil.throwIfNull(dto, ErrorCode.MISSING_PASSWORD);
-        ExceptionUtil.throwIfNull(dto.getPassword(), ErrorCode.MISSING_PASSWORD);
-        
-        ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
+        // 对于需要密码的分享，password可能为空，由service内部检查并抛出异常
+        String password = dto != null ? dto.getPassword() : null;
+        ShareFileVO shareFile = shareService.accessShare(shareCode, password);
         return Result.success(shareFile);
     }
 

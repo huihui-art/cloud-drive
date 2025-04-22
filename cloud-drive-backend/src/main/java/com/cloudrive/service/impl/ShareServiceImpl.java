@@ -98,10 +98,10 @@ public class ShareServiceImpl implements ShareService {
         
         // 验证密码
         if (shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty()) {
-            ExceptionUtil.throwIf(
-                password == null || !shareRecord.getPassword().equals(password),
-                ErrorCode.INVALID_PASSWORD
-            );
+            // 如果没有提供密码，抛出缺少密码异常
+            ExceptionUtil.throwIf(password == null || password.isEmpty(), ErrorCode.MISSING_PASSWORD);
+            // 如果密码不匹配，抛出密码错误异常
+            ExceptionUtil.throwIf(!shareRecord.getPassword().equals(password), ErrorCode.INVALID_PASSWORD);
         }
         
         // 检查文件是否存在且未被删除
