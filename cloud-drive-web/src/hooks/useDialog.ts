@@ -3,7 +3,7 @@ import { useState, useCallback } from 'react';
 /**
  * 自定义 Hook，用于管理对话框的状态和操作。
  */
-export function useDialog<T = any>() {
+export function useDialog<T = unknown>() {
   // 使用 useState 管理对话框的打开和关闭状态，初始值为关闭状态
   const [isOpen, setIsOpen] = useState(false);
   // 使用 useState 管理对话框的数据，初始值为 null

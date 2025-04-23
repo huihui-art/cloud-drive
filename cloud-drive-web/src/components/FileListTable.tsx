@@ -56,7 +56,7 @@ const FileListTable: React.FC<FileListTableProps> = ({
   return (
     <Paper>
       <TableContainer>
-        <Table>
+        <Table sx={{ minWidth: 700 }}>
           <TableHead>
             <TableRow>
               <TableCell>文件名</TableCell>

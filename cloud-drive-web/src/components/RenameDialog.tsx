@@ -44,6 +44,7 @@ const RenameDialog: React.FC<RenameDialogProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
+      PaperProps={{ sx: { width: '35ch' } }}
       aria-labelledby="rename-dialog-title"
       aria-describedby="rename-dialog-description"
     >
@@ -60,6 +61,7 @@ const RenameDialog: React.FC<RenameDialogProps> = ({
           fullWidth
           value={newFilename}
           onChange={(e) => setNewFilename(e.target.value)}
+          inputProps={{ maxLength: 50 }}
         />
       </DialogContent>
       <DialogActions>

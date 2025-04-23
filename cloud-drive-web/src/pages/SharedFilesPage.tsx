@@ -10,7 +10,6 @@ import {
   TableRow,
   Paper,
   CircularProgress,
-  Alert,
   TablePagination,
   Chip,
   IconButton,
@@ -18,14 +17,17 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ShareIcon from '@mui/icons-material/Share';
+import FileCopyIcon from '@mui/icons-material/FileCopy';
 import { getSharedFiles as getSharedFilesApi, cancelShare as cancelShareApiHook } from '../services/fileApi';
 import ConfirmationDialog from '../components/ConfirmationDialog';
 import NotificationAlert from '../components/NotificationAlert';
+import { getFileIcon } from '../utils/fileIcons';
 
 interface SharedFile {
   shareCode: string;
   expireTime: string;
   hasPassword: boolean;
+  password?: string;
   fileId: number;
   filename: string;
   fileSize: number;
@@ -137,6 +139,20 @@ const SharedFilesPage: React.FC = () => {
     }
   };
 
+  const handleCopy = (file: SharedFile) => {
+    const base = `${window.location.origin}/share/${file.shareCode}`;
+    const pwdPart = file.hasPassword && file.password ? ` 密码: ${file.password}` : '';
+    const text = `链接: ${base}${pwdPart}`;
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        setSuccess('分享链接已复制');
+        setTimeout(() => setSuccess(null), 3000);
+      })
+      .catch(() => {
+        setError('复制失败');
+      });
+  };
+
   return (
     <Box 
       sx={{ 
@@ -190,7 +206,7 @@ const SharedFilesPage: React.FC = () => {
         }}
       >
         <TableContainer>
-          <Table>
+          <Table sx={{ minWidth: 700 }}>
             <TableHead>
               <TableRow>
                 <TableCell>文件名</TableCell>
@@ -198,20 +214,19 @@ const SharedFilesPage: React.FC = () => {
                 <TableCell align="right">分享时间</TableCell>
                 <TableCell align="right">过期时间</TableCell>
                 <TableCell align="center">访问密码</TableCell>
-                <TableCell align="right">状态</TableCell>
                 <TableCell align="right">操作</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center">
+                  <TableCell colSpan={6} align="center">
                     <CircularProgress sx={{ color: 'primary.main' }} />
                   </TableCell>
                 </TableRow>
               ) : files.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center">
+                  <TableCell colSpan={6} align="center">
                     暂无分享文件
                   </TableCell>
                 </TableRow>
@@ -221,18 +236,20 @@ const SharedFilesPage: React.FC = () => {
                   .map((file) => (
                     <TableRow key={file.shareCode}>
                       <TableCell>
-                        <Typography
-                          variant="body2"
-                          sx={{
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            maxWidth: { xs: '120px', sm: '200px', md: '300px' },
-                            display: 'inline-block'
-                          }}
-                        >
-                          {file.filename}
-                        </Typography>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden' }}>
+                          {getFileIcon(file.filename)}
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              maxWidth: { xs: '120px', sm: '200px', md: '300px' },
+                            }}
+                          >
+                            {file.filename}
+                          </Typography>
+                        </Box>
                       </TableCell>
                       <TableCell align="right">{file.visitCount}</TableCell>
                       <TableCell align="right">{formatDate(file.createTime)}</TableCell>
@@ -248,23 +265,23 @@ const SharedFilesPage: React.FC = () => {
                         />
                       </TableCell>
                       <TableCell align="right">
-                        <Chip
-                          label={file.isExpired ? "已过期" : "有效"}
-                          color={file.isExpired ? "error" : "success"}
-                          size="small"
-                          sx={{
-                            fontWeight: 500
-                          }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <IconButton
-                          onClick={() => handleConfirmOpen(file)}
-                          disabled={file.isExpired}
-                          color="error"
-                        >
-                          <DeleteIcon />
-                        </IconButton>
+                        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                          <IconButton
+                            onClick={() => handleCopy(file)}
+                            color="primary"
+                            disabled={file.isExpired}
+                            title="复制分享链接"
+                          >
+                            <FileCopyIcon />
+                          </IconButton>
+                          <IconButton
+                            onClick={() => handleConfirmOpen(file)}
+                            disabled={file.isExpired}
+                            color="error"
+                          >
+                            <DeleteIcon />
+                          </IconButton>
+                        </Box>
                       </TableCell>
                     </TableRow>
                   ))

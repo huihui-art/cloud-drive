@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Box, Typography, Paper, Divider, useTheme } from '@mui/material';
+import { Box, Typography, Paper, Divider } from '@mui/material';
 import FileListTable from '../components/FileListTable';
 import FileUploadButton from '../components/FileUploadButton';
 import FileSearchBar from '../components/FileSearchBar';
@@ -13,12 +13,12 @@ import { FileInfo } from '../types/file';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
 const FilesPage: React.FC = () => {
-  const theme = useTheme();
   const {
     files,
     loading,
     error,
     pagination,
+    fetchFiles,
     uploadFile,
     downloadFile,
     deleteFile,
@@ -70,9 +70,10 @@ const FilesPage: React.FC = () => {
   const handleUploadWrapper = useCallback(async (file: File) => {
     const success = await uploadFile(file);
     if (success) {
+      await fetchFiles();
       showSuccess('文件上传成功');
     }
-  }, [uploadFile, showSuccess]);
+  }, [uploadFile, fetchFiles, showSuccess]);
 
   const handleDownload = useCallback(async (file: FileInfo) => {
     const success = await downloadFile(file);

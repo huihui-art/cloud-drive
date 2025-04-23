@@ -14,17 +14,16 @@ export const fetchFiles = async (parentId?: number): Promise<FileInfo[]> => {
 /**
  * 上传文件
  */
-export const uploadFile = async (file: File, parentId?: number): Promise<any> => {
+export const uploadFile = async (file: File, parentId?: number): Promise<ApiResponse<any>> => {
   const formData = new FormData();
   formData.append('file', file);
   if (parentId !== undefined) {
     formData.append('parentId', parentId.toString());
   }
 
-  // 使用 POST FormData 上传
+  // 使用 POST FormData 上传，返回完整响应
   const response = await postApi<any>('/files', formData, false);
-  if (response.code !== 200) throw new Error(response.message);
-  return response.data;
+  return response;
 };
 
 /**
