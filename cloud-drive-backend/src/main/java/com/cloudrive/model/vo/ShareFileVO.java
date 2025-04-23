@@ -9,6 +9,7 @@ public class ShareFileVO {
     private String shareCode;
     private LocalDateTime expireTime;
     private Boolean hasPassword;
+    private String password;
     private Long fileId;
     private String filename;
     private Long fileSize;

@@ -11,6 +11,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.validation.FieldError;
+import com.cloudrive.common.constant.CommonConstants;
 
 /**
  * 全局异常处理器
@@ -66,6 +70,31 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(Result.error(429, "请求过于频繁，请稍后再试"));
+    }
+
+    /**
+     * 处理 @Valid 参数校验失败异常
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Result<Void>> handleMethodArgumentNotValid(MethodArgumentNotValidException e) {
+        // 获取第一个错误信息
+        FieldError fieldError = e.getBindingResult().getFieldErrors().get(0);
+        String message = fieldError.getDefaultMessage();
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Result.error(CommonConstants.StatusCode.BAD_REQUEST, message));
+    }
+
+    /**
+     * 处理 @Validated 方法级参数校验异常
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Result<Void>> handleConstraintViolation(ConstraintViolationException e) {
+        // 取第一条错误信息
+        String message = e.getConstraintViolations().iterator().next().getMessage();
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(Result.error(CommonConstants.StatusCode.BAD_REQUEST, message));
     }
 
     /**

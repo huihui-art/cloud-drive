@@ -6,16 +6,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.validation.annotation.Validated;
+import jakarta.validation.Valid;
 
 import com.cloudrive.common.result.Result;
-import com.cloudrive.model.vo.LoginVO;
-import com.cloudrive.model.vo.RegisterVO;
+import com.cloudrive.model.dto.LoginDTO;
+import com.cloudrive.model.dto.RegisterDTO;
 import com.cloudrive.service.UserService;
 
 /**
  * 用户管理
  */                     
 @RestController
+@Validated
 @RequestMapping("/api/user")
 public class UserController {
 
@@ -26,8 +29,8 @@ public class UserController {
      * 注册
      */
     @PostMapping("/register")
-    public Result<Void> register(@RequestBody RegisterVO registerVO) {
-        userService.register(registerVO);
+    public Result<Void> register(@Valid @RequestBody RegisterDTO registerDTO) {
+        userService.register(registerDTO);
         return Result.success();
     }
 
@@ -35,8 +38,8 @@ public class UserController {
      * 登录
      */
     @PostMapping("/login")
-    public Result<String> login(@RequestBody LoginVO loginVO) {
-        String token = userService.login(loginVO);
+    public Result<String> login(@Valid @RequestBody LoginDTO loginDTO) {
+        String token = userService.login(loginDTO);
         return Result.success(token);
     }
 

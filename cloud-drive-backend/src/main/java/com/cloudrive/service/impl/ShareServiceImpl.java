@@ -17,7 +17,6 @@ import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.ShareFileVO;
 import com.cloudrive.repository.FileInfoRepository;
 import com.cloudrive.repository.ShareRecordRepository;
-import com.cloudrive.repository.UserRepository;
 import com.cloudrive.service.ShareService;
 import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.mapper.ShareMapper;

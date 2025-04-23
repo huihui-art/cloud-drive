@@ -74,6 +74,7 @@ public class OssStorageServiceImpl implements StorageService {
             if (ossObject == null) {
                 logger.error("File not found in OSS: bucket={}, path={}", ossProperties.getBucketName(), path);
                 ExceptionUtil.throwBizException(ErrorCode.FILE_NOT_FOUND);
+                return null;
             }
             return ossObject.getObjectContent().readAllBytes();
         } catch (Exception e) {

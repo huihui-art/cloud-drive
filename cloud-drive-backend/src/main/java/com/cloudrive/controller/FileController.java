@@ -12,14 +12,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import org.springframework.validation.annotation.Validated;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+
+import jakarta.validation.Valid;
 
 /**
  * 文件管理
  */
 @RestController
+@Validated
 @RequestMapping("/api/files")
 public class FileController {
 
@@ -79,7 +83,7 @@ public class FileController {
      * 重命名文件
      */
     @PatchMapping("/{fileId}/name")
-    public Result<Void> renameFile(@PathVariable Long fileId, @RequestBody FileRenameDTO dto) {
+    public Result<Void> renameFile(@PathVariable Long fileId, @Valid @RequestBody FileRenameDTO dto) {
         fileService.renameFile(fileId, dto.getNewFilename());
         return Result.success();
     }

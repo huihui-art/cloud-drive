@@ -20,6 +20,7 @@ public interface ShareMapper {
     @Mapping(target = "visitCount", source = "visitCount")
     @Mapping(target = "createTime", source = "createTime")
     @Mapping(target = "isExpired", source = "isExpired")
+    @Mapping(target = "password", source = "password")
     ShareFileVO toShareFileVO(ShareRecord shareRecord);
 
     @Mapping(target = "id", ignore = true)

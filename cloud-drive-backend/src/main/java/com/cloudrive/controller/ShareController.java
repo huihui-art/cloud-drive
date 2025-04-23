@@ -2,7 +2,6 @@ package com.cloudrive.controller;
 
 import java.util.List;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.validation.annotation.Validated;
+import jakarta.validation.Valid;
 
 import com.cloudrive.common.annotation.RateLimit;
 import com.cloudrive.common.annotation.RateLimit.Dimension;
@@ -35,13 +36,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.common.constant.CommonConstants;
 import com.cloudrive.common.constant.ShareConstants;
-import com.cloudrive.common.enums.ErrorCode;
-import com.cloudrive.common.util.ExceptionUtil;
 
 /**
  * 分享管理
  */
 @RestController
+@Validated
 @RequestMapping("/api/shares")
 public class ShareController {
 
@@ -56,7 +56,7 @@ public class ShareController {
     @PostMapping
     // 限制用户和IP访问频率
     @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 5.0, timeout = 1000)
-    public Result<ShareFileVO> createShare(@RequestBody ShareCreateDTO dto) {
+    public Result<ShareFileVO> createShare(@Valid @RequestBody ShareCreateDTO dto) {
         ShareFileVO vo = shareService.createShare(
                 dto.getFileId(),
                 dto.getExpireTime(),
@@ -77,7 +77,7 @@ public class ShareController {
      * 验证分享密码并获取访问令牌
      */
     @PostMapping("/{shareCode}/verification")
-    public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @RequestBody ShareAccessDTO dto) {
+    public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @Valid @RequestBody ShareAccessDTO dto) {
         // 验证密码并获取分享信息
         ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
 
@@ -103,7 +103,7 @@ public class ShareController {
     @PostMapping("/{shareCode}")
     @RateLimit(dimensions = { Dimension.IP }, permitsPerSecond = 10.0, timeout = 1000)
     public Result<ShareFileVO> getShare(@PathVariable String shareCode,
-            @RequestBody(required = false) ShareAccessDTO dto) {
+            @Valid @RequestBody(required = false) ShareAccessDTO dto) {
         logger.debug("Accessing share: shareCode={}", shareCode);
         
         // 获取当前请求

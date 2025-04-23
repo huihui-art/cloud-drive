@@ -1,18 +1,18 @@
 package com.cloudrive.service;
 
-import com.cloudrive.model.vo.LoginVO;
-import com.cloudrive.model.vo.RegisterVO;
+import com.cloudrive.model.dto.LoginDTO;
+import com.cloudrive.model.dto.RegisterDTO;
 
 public interface UserService {
     /**
      * 用户注册
      */
-    void register(RegisterVO registerVO);
+    void register(RegisterDTO registerDTO);
 
     /**
      * 用户登录
      */
-    String login(LoginVO loginVO);
+    String login(LoginDTO loginDTO);
 
     /**
      * 用户登出
