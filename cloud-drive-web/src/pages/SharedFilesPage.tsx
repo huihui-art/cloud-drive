@@ -244,7 +244,7 @@ const SharedFilesPage: React.FC = () => {
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
-                              maxWidth: { xs: '120px', sm: '200px', md: '300px' },
+                              maxWidth: { xs: '100px', sm: '150px', md: '200px' },
                             }}
                           >
                             {file.filename}

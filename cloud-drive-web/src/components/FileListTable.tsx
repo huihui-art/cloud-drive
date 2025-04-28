@@ -95,7 +95,7 @@ const FileListTable: React.FC<FileListTableProps> = ({
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
-                            maxWidth: { xs: '120px', sm: '200px', md: '300px', lg: '400px' },
+                            maxWidth: { xs: '100px', sm: '150px', md: '200px' },
                             display: 'inline-block'
                           }}
                         >
