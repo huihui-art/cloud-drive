@@ -1,9 +1,11 @@
 package com.cloudrive.common.aspect;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.cloudrive.common.annotation.RateLimit;
+import com.cloudrive.common.constant.CommonConstants;
 import com.cloudrive.common.exception.RateLimitExceededException;
 import com.cloudrive.common.util.HttpUtil;
-import com.cloudrive.common.constant.CommonConstants;
+import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -15,16 +17,12 @@ import org.redisson.api.RedissonClient;
 import org.redisson.client.RedisException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-
-import cn.dev33.satoken.stp.StpUtil;
-import jakarta.servlet.http.HttpServletRequest;
 
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -40,8 +38,11 @@ import java.util.Set;
 public class RateLimitAspect {
     private static final Logger log = LoggerFactory.getLogger(RateLimitAspect.class);
     
-    @Autowired
-    private RedissonClient redissonClient;
+    private final RedissonClient redissonClient;
+
+    public RateLimitAspect(RedissonClient redissonClient) {
+        this.redissonClient = redissonClient;
+    }
 
     @Around("@annotation(rateLimit)")
     public Object around(ProceedingJoinPoint joinPoint, RateLimit rateLimit) throws Throwable {
@@ -58,7 +59,7 @@ public class RateLimitAspect {
         // --- 预取用户信息和 IP ---
         String userId = null;
         boolean isUserLoggedIn = false;
-        String clientIp = "unknown_ip";
+        String clientIp;
 
         // 获取登录状态和用户ID
         try {
@@ -86,9 +87,7 @@ public class RateLimitAspect {
         if (effectiveDimensions.contains(RateLimit.Dimension.USER) && !isUserLoggedIn) {
             log.debug("用户未登录，跳过方法 {} 的 USER 维度限流检查。", method.getName());
             effectiveDimensions.remove(RateLimit.Dimension.USER);
-            if (!effectiveDimensions.contains(RateLimit.Dimension.IP)) {
-               effectiveDimensions.add(RateLimit.Dimension.IP);
-            }
+            effectiveDimensions.add(RateLimit.Dimension.IP);
         }
 
         if (effectiveDimensions.isEmpty()) {
@@ -99,7 +98,7 @@ public class RateLimitAspect {
         // --- 对每个生效维度进行限流检查 ---
         for (RateLimit.Dimension dimension : effectiveDimensions) {
             String rateLimitKey = generateKey(dimension, method, userId, clientIp);
-            boolean acquired = false;
+            boolean acquired;
 
             try {
                 double permitsPerSecond = rateLimit.permitsPerSecond();

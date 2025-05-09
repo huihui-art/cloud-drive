@@ -1,7 +1,5 @@
 package com.cloudrive.service;
 
-import java.io.IOException;
-
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -12,15 +10,15 @@ public interface StorageService {
     /**
      * 上传文件
      */
-    String uploadFile(MultipartFile file, String path) throws IOException;
+    String uploadFile(MultipartFile file, String path);
 
     /**
      * 删除文件
      */
-    void deleteFile(String path) throws IOException;
+    void deleteFile(String path);
 
     /**
      * 下载文件
      */
-    byte[] downloadFile(String path) throws IOException;
+    byte[] downloadFile(String path);
 }

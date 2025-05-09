@@ -4,20 +4,18 @@ import com.cloudrive.common.result.Result;
 import com.cloudrive.model.dto.FileRenameDTO;
 import com.cloudrive.model.vo.FileListVO;
 import com.cloudrive.service.FileService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import org.springframework.validation.annotation.Validated;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-
-import jakarta.validation.Valid;
 
 /**
  * 文件管理
@@ -27,8 +25,11 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/files")
 public class FileController {
 
-    @Autowired
-    private FileService fileService;
+    private final FileService fileService;
+
+    public FileController(FileService fileService) {
+        this.fileService = fileService;
+    }
 
     /**
      * 上传文件

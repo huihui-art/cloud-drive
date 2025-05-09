@@ -1,11 +1,11 @@
 package com.cloudrive.mapper;
 
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.springframework.web.multipart.MultipartFile;
 import com.cloudrive.model.entity.FileInfo;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.FileListVO;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.springframework.web.multipart.MultipartFile;
 
 @Mapper(componentModel = "spring")
 public interface FileMapper {

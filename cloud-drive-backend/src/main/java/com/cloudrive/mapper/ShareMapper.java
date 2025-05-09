@@ -1,11 +1,12 @@
 package com.cloudrive.mapper;
 
+import com.cloudrive.model.entity.FileInfo;
+import com.cloudrive.model.entity.ShareRecord;
+import com.cloudrive.model.entity.User;
+import com.cloudrive.model.vo.ShareFileVO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import com.cloudrive.model.entity.ShareRecord;
-import com.cloudrive.model.vo.ShareFileVO;
-import com.cloudrive.model.entity.FileInfo;
-import com.cloudrive.model.entity.User;
+
 import java.time.LocalDateTime;
 
 @Mapper(componentModel = "spring")

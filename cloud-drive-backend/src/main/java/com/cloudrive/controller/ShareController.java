@@ -1,29 +1,10 @@
 package com.cloudrive.controller;
 
-import java.util.List;
-import java.io.IOException;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.http.ResponseCookie;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.validation.annotation.Validated;
-import jakarta.validation.Valid;
-
 import com.cloudrive.common.annotation.RateLimit;
 import com.cloudrive.common.annotation.RateLimit.Dimension;
+import com.cloudrive.common.constant.CommonConstants;
+import com.cloudrive.common.constant.ShareConstants;
+import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.common.result.Result;
 import com.cloudrive.model.dto.ShareAccessDTO;
 import com.cloudrive.model.dto.ShareCreateDTO;
@@ -32,10 +13,20 @@ import com.cloudrive.service.ShareService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.cloudrive.common.exception.BusinessException;
-import com.cloudrive.common.constant.CommonConstants;
-import com.cloudrive.common.constant.ShareConstants;
+import java.io.IOException;
+import java.util.List;
 
 /**
  * 分享管理
@@ -47,8 +38,11 @@ public class ShareController {
 
     private static final Logger logger = LoggerFactory.getLogger(ShareController.class);
 
-    @Autowired
-    private ShareService shareService;
+    private final ShareService shareService;
+
+    public ShareController(ShareService shareService) {
+        this.shareService = shareService;
+    }
 
     /**
      * 创建分享

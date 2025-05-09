@@ -1,17 +1,5 @@
 package com.cloudrive.service.impl;
 
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-
 import com.cloudrive.common.constant.CommonConstants;
 import com.cloudrive.common.enums.ErrorCode;
 import com.cloudrive.common.exception.BusinessException;
@@ -25,6 +13,16 @@ import com.cloudrive.repository.FileInfoRepository;
 import com.cloudrive.service.FileService;
 import com.cloudrive.service.StorageService;
 import com.cloudrive.service.StorageServiceFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 文件服务实现类
@@ -34,14 +32,17 @@ public class FileServiceImpl implements FileService {
 
     private static final Logger logger = LoggerFactory.getLogger(FileServiceImpl.class);
 
-    @Autowired
-    private StorageServiceFactory storageServiceFactory;
+    private final StorageServiceFactory storageServiceFactory;
 
-    @Autowired
-    private FileInfoRepository fileInfoRepository;
+    private final FileInfoRepository fileInfoRepository;
 
-    @Autowired
-    private FileMapper fileMapper;
+    private final FileMapper fileMapper;
+
+    public FileServiceImpl(StorageServiceFactory storageServiceFactory, FileInfoRepository fileInfoRepository, FileMapper fileMapper) {
+        this.storageServiceFactory = storageServiceFactory;
+        this.fileInfoRepository = fileInfoRepository;
+        this.fileMapper = fileMapper;
+    }
 
     @Override
     @Transactional
@@ -160,18 +161,12 @@ public class FileServiceImpl implements FileService {
         ExceptionUtil.throwIf(childCount > 0, ErrorCode.FOLDER_NOT_EMPTY);
     }
 
-    private byte[] retrieveFileContent(FileInfo fileInfo) throws IOException {
+    private byte[] retrieveFileContent(FileInfo fileInfo) {
         ExceptionUtil.throwIf(fileInfo.getIsFolder(), ErrorCode.CANNOT_DOWNLOAD_FOLDER);
 
         String filePath = fileInfo.getPath();
         StorageService storageService = storageServiceFactory.getStorageService();
-        
-        try {
-            return storageService.downloadFile(filePath);
-        } catch (IOException e) {
-            logger.error("Failed to download file: path={}, error={}", filePath, e.getMessage());
-            ExceptionUtil.throwBizException(ErrorCode.FILE_DOWNLOAD_FAILED, e.getMessage());
-            return null; // 不会执行到这里，仅为了编译通过
-        }
+
+        return storageService.downloadFile(filePath);
     }
 } 

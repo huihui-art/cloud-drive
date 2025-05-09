@@ -1,22 +1,20 @@
 package com.cloudrive.service.impl;
 
-import java.io.IOException;
-import java.util.UUID;
-
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.OSSClientBuilder;
+import com.aliyun.oss.model.OSSObject;
+import com.cloudrive.common.constant.CommonConstants;
+import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.util.ExceptionUtil;
+import com.cloudrive.config.properties.OssProperties;
+import com.cloudrive.service.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.aliyun.oss.OSS;
-import com.aliyun.oss.OSSClientBuilder;
-import com.aliyun.oss.model.OSSObject;
-import com.cloudrive.config.properties.OssProperties;
-import com.cloudrive.service.StorageService;
-import com.cloudrive.common.constant.CommonConstants;
-import com.cloudrive.common.enums.ErrorCode;
-import com.cloudrive.common.util.ExceptionUtil;
+import java.util.UUID;
 
 /**
  * 基于阿里云OSS的存储服务实现
@@ -34,7 +32,7 @@ public class OssStorageServiceImpl implements StorageService {
     }
 
     @Override
-    public String uploadFile(MultipartFile file, String path) throws IOException {
+    public String uploadFile(MultipartFile file, String path) {
         if (!ossProperties.getEnabled()) {
             logger.error("OSS storage is disabled");
             ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
@@ -61,7 +59,7 @@ public class OssStorageServiceImpl implements StorageService {
     }
 
     @Override
-    public byte[] downloadFile(String path) throws IOException {
+    public byte[] downloadFile(String path) {
         if (!ossProperties.getEnabled()) {
             logger.error("OSS storage is disabled");
             ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
@@ -90,7 +88,7 @@ public class OssStorageServiceImpl implements StorageService {
     }
 
     @Override
-    public void deleteFile(String path) throws IOException {
+    public void deleteFile(String path) {
         if (!ossProperties.getEnabled()) {
             ExceptionUtil.throwBizException(ErrorCode.OSS_DISABLED);
         }

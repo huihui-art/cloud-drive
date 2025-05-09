@@ -1,12 +1,10 @@
 package com.cloudrive.redis;
 
+import com.cloudrive.common.constant.ShareConstants;
 import org.redisson.api.RBlockingQueue;
 import org.redisson.api.RDelayedQueue;
 import org.redisson.api.RedissonClient;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import com.cloudrive.common.constant.ShareConstants;
 
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
@@ -14,8 +12,11 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class ShareQueueRedis {
     
-    @Autowired
-    private RedissonClient redissonClient;
+    private final RedissonClient redissonClient;
+
+    public ShareQueueRedis(RedissonClient redissonClient) {
+        this.redissonClient = redissonClient;
+    }
 
     public void addToDelayedQueue(Long shareId, LocalDateTime expireTime) {
         RBlockingQueue<Long> blockingQueue = redissonClient.getBlockingQueue(ShareConstants.Redis.SHARE_QUEUE);

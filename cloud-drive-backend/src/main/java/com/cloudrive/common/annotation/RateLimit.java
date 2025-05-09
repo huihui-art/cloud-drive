@@ -1,12 +1,12 @@
 package com.cloudrive.common.annotation;
 
+import com.cloudrive.common.exception.RateLimitExceededException;
+
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.util.concurrent.TimeUnit;
-
-import com.cloudrive.common.exception.RateLimitExceededException;
 
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -14,7 +14,7 @@ public @interface RateLimit {
     /**
      * 限流维度
      */
-    public enum Dimension {
+    enum Dimension {
         USER,    // 用户维度
         IP,      // IP维度
         GLOBAL   // 全局维度

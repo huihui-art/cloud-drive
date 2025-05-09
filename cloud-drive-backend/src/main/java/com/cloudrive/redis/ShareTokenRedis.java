@@ -1,11 +1,9 @@
 package com.cloudrive.redis;
 
+import com.cloudrive.common.constant.ShareConstants;
 import org.redisson.api.RBucket;
 import org.redisson.api.RedissonClient;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
-import com.cloudrive.common.constant.ShareConstants;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -16,8 +14,11 @@ import java.util.UUID;
 @Component
 public class ShareTokenRedis {
     
-    @Autowired
-    private RedissonClient redissonClient;
+    private final RedissonClient redissonClient;
+
+    public ShareTokenRedis(RedissonClient redissonClient) {
+        this.redissonClient = redissonClient;
+    }
 
     private String getKey(String shareCode) {
         return ShareConstants.Redis.TOKEN_PREFIX + shareCode;

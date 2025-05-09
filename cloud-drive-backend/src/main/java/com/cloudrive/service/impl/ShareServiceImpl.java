@@ -1,30 +1,30 @@
 package com.cloudrive.service.impl;
 
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
-import java.io.IOException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import com.cloudrive.common.enums.ErrorCode;
 import com.cloudrive.common.exception.BusinessException;
+import com.cloudrive.common.util.ExceptionUtil;
+import com.cloudrive.common.util.UserContext;
+import com.cloudrive.mapper.ShareMapper;
 import com.cloudrive.model.entity.FileInfo;
 import com.cloudrive.model.entity.ShareRecord;
 import com.cloudrive.model.entity.User;
 import com.cloudrive.model.vo.ShareFileVO;
+import com.cloudrive.redis.ShareQueueRedis;
+import com.cloudrive.redis.ShareTokenRedis;
 import com.cloudrive.repository.FileInfoRepository;
 import com.cloudrive.repository.ShareRecordRepository;
-import com.cloudrive.service.ShareService;
-import com.cloudrive.redis.ShareTokenRedis;
-import com.cloudrive.mapper.ShareMapper;
-import com.cloudrive.redis.ShareQueueRedis;
 import com.cloudrive.service.FileService;
-import com.cloudrive.common.enums.ErrorCode;
-import com.cloudrive.common.util.UserContext;
-import com.cloudrive.common.util.ExceptionUtil;
+import com.cloudrive.service.ShareService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * 文件分享服务实现类
@@ -34,23 +34,26 @@ public class ShareServiceImpl implements ShareService {
 
     private static final Logger logger = LoggerFactory.getLogger(ShareServiceImpl.class);
 
-    @Autowired
-    private ShareRecordRepository shareRecordRepository;
+    private final ShareRecordRepository shareRecordRepository;
 
-    @Autowired
-    private FileInfoRepository fileInfoRepository;
+    private final FileInfoRepository fileInfoRepository;
 
-    @Autowired
-    private ShareTokenRedis shareTokenRedis;
+    private final ShareTokenRedis shareTokenRedis;
 
-    @Autowired
-    private ShareMapper shareMapper;
+    private final ShareMapper shareMapper;
 
-    @Autowired
-    private ShareQueueRedis shareQueueRedis;
+    private final ShareQueueRedis shareQueueRedis;
 
-    @Autowired
-    private FileService fileService;
+    private final FileService fileService;
+
+    public ShareServiceImpl(ShareRecordRepository shareRecordRepository, FileInfoRepository fileInfoRepository, ShareTokenRedis shareTokenRedis, ShareMapper shareMapper, ShareQueueRedis shareQueueRedis, FileService fileService) {
+        this.shareRecordRepository = shareRecordRepository;
+        this.fileInfoRepository = fileInfoRepository;
+        this.shareTokenRedis = shareTokenRedis;
+        this.shareMapper = shareMapper;
+        this.shareQueueRedis = shareQueueRedis;
+        this.fileService = fileService;
+    }
 
     @Override
     @Transactional
@@ -186,7 +189,7 @@ public class ShareServiceImpl implements ShareService {
         // 验证密码
         if (shareRecord.getPassword() != null && !shareRecord.getPassword().isEmpty()) {
             ExceptionUtil.throwIf(
-                password == null || !shareRecord.getPassword().equals(password),
+                    !shareRecord.getPassword().equals(password),
                 ErrorCode.INVALID_PASSWORD
             );
         }

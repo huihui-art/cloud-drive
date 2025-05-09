@@ -1,20 +1,19 @@
 package com.cloudrive.common.exception;
 
 import cn.dev33.satoken.exception.NotLoginException;
-
-import com.cloudrive.common.result.Result;
+import com.cloudrive.common.constant.CommonConstants;
 import com.cloudrive.common.enums.ErrorCode;
+import com.cloudrive.common.result.Result;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import jakarta.validation.ConstraintViolationException;
-import org.springframework.validation.FieldError;
-import com.cloudrive.common.constant.CommonConstants;
 
 /**
  * 全局异常处理器

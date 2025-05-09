@@ -4,7 +4,6 @@ import com.cloudrive.service.ShareService;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,8 +11,11 @@ import org.springframework.stereotype.Component;
 public class ShareExpireTask {
     private static final Logger logger = LoggerFactory.getLogger(ShareExpireTask.class);
 
-    @Autowired
-    private ShareService shareService;
+    private final ShareService shareService;
+
+    public ShareExpireTask(ShareService shareService) {
+        this.shareService = shareService;
+    }
 
     /**
      * 每天凌晨2点执行一次
