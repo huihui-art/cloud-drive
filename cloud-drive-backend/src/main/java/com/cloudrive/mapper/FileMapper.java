@@ -37,5 +37,7 @@ public interface FileMapper {
     @Mapping(target = "isDeleted", constant = "false")
     @Mapping(target = "createdAt", expression = "java(java.time.LocalDateTime.now())")
     @Mapping(target = "updatedAt", expression = "java(java.time.LocalDateTime.now())")
+    @Mapping(target = "sha256Hash", expression = "java(com.cloudrive.common.util.FileHashUtil.calculateSHA256(file))")
     FileInfo toFileInfo(MultipartFile file, String filePath, User user, Long parentId);
+
 } 

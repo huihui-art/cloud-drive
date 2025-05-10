@@ -66,7 +66,6 @@ public class FileController {
     @GetMapping("/{fileId}/content")
     public ResponseEntity<byte[]> downloadFile(@PathVariable Long fileId) throws IOException {
         byte[] content = fileService.downloadFile(fileId);
-        
         // 设置响应头
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);

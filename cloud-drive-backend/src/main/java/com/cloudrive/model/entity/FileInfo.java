@@ -30,8 +30,8 @@ public class FileInfo {
     @Column(name = "file_type")
     private String fileType;
 
-    @Column(name = "md5_hash")
-    private String md5Hash;
+    @Column(name = "sha256_hash")
+    private String sha256Hash;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

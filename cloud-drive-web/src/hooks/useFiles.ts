@@ -93,7 +93,7 @@ export function useFiles() {
     try {
       setLoading(true);
       const token = localStorage.getItem('token') || undefined;
-      const response = await downloadFileApi(String(file.id), file.originalFilename, token);
+      const response = await downloadFileApi(String(file.id), file.filename, token);
       
       return handleApiResponse(response, setError);
     } catch (err: any) {

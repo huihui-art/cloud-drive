@@ -4,6 +4,7 @@ import com.cloudrive.common.constant.CommonConstants;
 import com.cloudrive.common.enums.ErrorCode;
 import com.cloudrive.common.exception.BusinessException;
 import com.cloudrive.common.util.ExceptionUtil;
+import com.cloudrive.common.util.FileHashUtil;
 import com.cloudrive.common.util.UserContext;
 import com.cloudrive.mapper.FileMapper;
 import com.cloudrive.model.entity.FileInfo;
@@ -48,6 +49,33 @@ public class FileServiceImpl implements FileService {
     @Transactional
     public String uploadFile(MultipartFile file, Long parentId) throws IOException {
         User currentUser = UserContext.getCurrentUser();
+        
+        // 1. 计算文件的SHA-256哈希值
+        String sha256Hash = FileHashUtil.calculateSHA256(file);
+        
+        // 2. 检查是否存在相同哈希值的文件（秒传逻辑）
+        if (sha256Hash != null && !sha256Hash.isEmpty()) {
+            // 查找当前用户是否已经上传过相同哈希值的文件
+            List<FileInfo> existingFiles = fileInfoRepository.findBySha256HashAndUserIdAndIsDeletedFalse(
+                    sha256Hash, currentUser.getId());
+            
+            if (!existingFiles.isEmpty()) {
+                // 找到了相同哈希值的文件，实现秒传
+                FileInfo existingFile = existingFiles.get(0);
+                logger.info("Fast upload: Found existing file with same SHA-256 hash: {}", sha256Hash);
+                
+                // 使用MapStruct创建一个新的文件记录，然后修改必要的字段
+                FileInfo newFileInfo = fileMapper.toFileInfo(file, existingFile.getPath(), currentUser, parentId);
+                // 使用已存在文件的文件大小和哈希值
+                newFileInfo.setFileSize(existingFile.getFileSize());
+                newFileInfo.setSha256Hash(sha256Hash);
+                
+                // 保存新的文件记录
+                return fileInfoRepository.save(newFileInfo).getPath();
+            }
+        }
+        
+        // 3. 如果没有找到相同哈希值的文件，执行正常上传流程
         StorageService storageService = storageServiceFactory.getStorageService();
         String path = CommonConstants.File.FILE_PATH_PREFIX + currentUser.getId();
         if (parentId != null) {
@@ -91,12 +119,24 @@ public class FileServiceImpl implements FileService {
             validateFolderIsEmpty(fileId);
         }
         
-        StorageService storageService = storageServiceFactory.getStorageService();
-        storageService.deleteFile(fileInfo.getPath());
-        
+        // 标记文件为已删除
         fileInfo.setIsDeleted(true);
         fileInfo.setUpdatedAt(LocalDateTime.now());
         fileInfoRepository.save(fileInfo);
+        
+        // 检查是否还有其他文件引用相同的文件路径
+        String filePath = fileInfo.getPath();
+        long referenceCount = fileInfoRepository.countByPathAndIsDeletedFalse(filePath);
+        
+        // 只有当没有其他文件引用该路径时，才真正删除物理文件
+        if (referenceCount == 0) {
+            logger.info("Physically deleting file at path: {}", filePath);
+            StorageService storageService = storageServiceFactory.getStorageService();
+            storageService.deleteFile(filePath);
+        } else {
+            logger.info("Skipping physical file deletion as {} other references exist for path: {}", 
+                    referenceCount, filePath);
+        }
     }
 
     @Override
