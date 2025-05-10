@@ -13,17 +13,146 @@ export const fetchFiles = async (parentId?: number): Promise<FileInfo[]> => {
 
 /**
  * 上传文件
+ * @param file 要上传的文件
+ * @param onProgress 上传进度回调函数
+ * @param parentId 可选的父目录ID
+ * @returns 上传响应
  */
-export const uploadFile = async (file: File, parentId?: number): Promise<ApiResponse<any>> => {
+export const uploadFile = async (
+  file: File, 
+  onProgress?: (progress: number) => void,
+  parentId?: number
+): Promise<ApiResponse<any>> => {
+  // 使用带进度跟踪的上传方法
+  if (onProgress) {
+    return uploadFileWithProgress(file, onProgress, parentId);
+  }
+  
+  // 如果不需要进度跟踪，使用原始方式
   const formData = new FormData();
   formData.append('file', file);
   if (parentId !== undefined) {
     formData.append('parentId', parentId.toString());
   }
+  
+  return apiRequest('/files', {
+    method: 'POST',
+    body: formData,
+    headers: {} // 不设置Content-Type，让浏览器自动设置为multipart/form-data
+  });
+};
 
-  // 使用 POST FormData 上传，返回完整响应
-  const response = await postApi<any>('/files', formData, false);
-  return response;
+/**
+ * 使用新的API上传文件并跟踪进度
+ * @param file 要上传的文件
+ * @param onProgress 上传进度回调函数
+ * @param parentId 可选的父目录ID
+ * @returns 上传响应
+ */
+export const uploadFileWithProgress = async (
+  file: File, 
+  onProgress: (progress: number) => void,
+  parentId?: number
+): Promise<ApiResponse<any>> => {
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (parentId !== undefined) {
+      formData.append('parentId', parentId.toString());
+    }
+    
+    // 1. 发起上传请求，获取任务ID
+    const response = await apiRequest<string>('/files/progress', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // 不设置Content-Type，让浏览器自动设置为multipart/form-data
+    });
+    
+    if (response.code !== 200 || !response.data) {
+      throw new Error(response.message || '创建上传任务失败');
+    }
+    
+    const taskId = response.data;
+    // 初始进度
+    onProgress(0);
+    
+    // 2. 轮询进度
+    return await pollUploadProgress(taskId, onProgress);
+  } catch (error: any) {
+    console.error('上传文件错误:', error);
+    return {
+      code: 500,
+      message: error.message || '上传文件失败',
+      data: null
+    };
+  }
+};
+
+/**
+ * 轮询上传进度
+ * @param taskId 任务ID
+ * @param onProgress 进度回调
+ * @returns 上传结果
+ */
+const pollUploadProgress = async (
+  taskId: string,
+  onProgress: (progress: number) => void
+): Promise<ApiResponse<any>> => {
+  return new Promise((resolve) => {
+    let lastProgress = 0;
+    const checkProgress = async () => {
+      try {
+        const response = await getApi<any>(`/upload-progress/${taskId}`);
+        
+        if (response.code === 200 && response.data) {
+          const { progress, completed, success, message } = response.data;
+          
+          // 输出调试信息
+          console.log(`Upload progress for ${taskId}: ${progress}%, completed: ${completed}`);
+          
+          // 只在进度增加时通知
+          if (progress > lastProgress) {
+            lastProgress = progress;
+            onProgress(progress);
+          }
+          
+          if (completed) {
+            // 确保最终进度为100%
+            onProgress(100);
+            
+            if (success) {
+              resolve({
+                code: 200,
+                message: '上传成功',
+                data: response.data
+              });
+            } else {
+              resolve({
+                code: 500,
+                message: message || '上传失败',
+                data: null
+              });
+            }
+            return;
+          }
+          
+          // 继续轮询
+          setTimeout(checkProgress, 1000);
+        } else {
+          console.warn('Upload progress API returned error:', response);
+          // 出错了，继续轮询
+          setTimeout(checkProgress, 2000);
+        }
+      } catch (error) {
+        console.error('Error polling upload progress:', error);
+        // 出错了，继续轮询
+        setTimeout(checkProgress, 2000);
+      }
+    };
+    
+    // 开始轮询
+    checkProgress();
+  });
 };
 
 /**

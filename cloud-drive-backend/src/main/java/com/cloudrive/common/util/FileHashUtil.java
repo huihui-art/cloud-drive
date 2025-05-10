@@ -3,6 +3,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -28,6 +30,25 @@ public class FileHashUtil {
         }
 
         try (InputStream inputStream = file.getInputStream()) {
+            return calculateSHA256(inputStream);
+        } catch (IOException e) {
+            logger.error("计算文件SHA-256哈希值时发生IO错误", e);
+            return null;
+        }
+    }
+    
+    /**
+     * 计算File的SHA-256哈希值
+     *
+     * @param file 文件对象
+     * @return SHA-256哈希值的十六进制字符串表示，如果计算失败则返回null
+     */
+    public static String calculateSHA256(File file) {
+        if (file == null || !file.exists() || !file.isFile()) {
+            return null;
+        }
+
+        try (FileInputStream inputStream = new FileInputStream(file)) {
             return calculateSHA256(inputStream);
         } catch (IOException e) {
             logger.error("计算文件SHA-256哈希值时发生IO错误", e);

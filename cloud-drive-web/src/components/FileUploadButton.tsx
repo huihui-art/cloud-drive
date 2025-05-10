@@ -1,13 +1,13 @@
 import React from 'react';
-import { Fab, CircularProgress } from '@mui/material';
+import { Fab } from '@mui/material';
 import { CloudUpload as UploadIcon } from '@mui/icons-material';
 
 interface FileUploadButtonProps {
   onUpload: (file: File) => void;
-  uploading: boolean;
+  uploading?: boolean; // 设为可选，默认不禁用上传按钮
 }
 /* 文件上传按钮组件 */
-const FileUploadButton: React.FC<FileUploadButtonProps> = ({ onUpload, uploading }) => {
+const FileUploadButton: React.FC<FileUploadButtonProps> = ({ onUpload }) => {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -35,9 +35,8 @@ const FileUploadButton: React.FC<FileUploadButtonProps> = ({ onUpload, uploading
             bottom: 24,
             right: 24,
           }}
-          disabled={uploading}
         >
-          {uploading ? <CircularProgress size={24} /> : <UploadIcon />}
+          <UploadIcon />
         </Fab>
       </label>
     </>

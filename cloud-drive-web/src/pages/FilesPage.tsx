@@ -7,8 +7,10 @@ import ConfirmationDialog from '../components/ConfirmationDialog';
 import RenameDialog from '../components/RenameDialog';
 import ShareDialog from '../components/ShareDialog';
 import NotificationAlert from '../components/NotificationAlert';
+import UploadProgressList from '../components/UploadProgressList';
 import { useFiles } from '../hooks/useFiles';
 import { useDialog } from '../hooks/useDialog';
+import { useUploadProgress } from '../hooks/useUploadProgress';
 import { FileInfo } from '../types/file';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 
@@ -67,13 +69,48 @@ const FilesPage: React.FC = () => {
     return null;
   }, [shareFile, fileToShare, showSuccess]);
 
+  // 使用上传进度 Hook
+  const {
+    uploads,
+    createUpload,
+    updateProgress,
+    completeUpload,
+    failUpload,
+    removeUpload
+  } = useUploadProgress();
+
   const handleUploadWrapper = useCallback(async (file: File) => {
-    const success = await uploadFile(file);
-    if (success) {
-      await fetchFiles();
-      showSuccess('文件上传成功');
+    // 创建上传任务并获取ID
+    const uploadId = createUpload(file);
+    
+    try {
+      // 调用上传API，传入进度回调函数
+      const response = await uploadFile(
+        file,
+        (progress: number) => updateProgress(uploadId, progress)
+      );
+      
+      if (response && response.code === 200) {
+        completeUpload(uploadId);
+        // 只在上传完成后刷新文件列表，不会影响上传按钮状态
+        await fetchFiles();
+        showSuccess('文件上传成功');
+        return true;
+      } else {
+        const errorMessage = response ? response.message : '上传失败';
+        failUpload(uploadId, errorMessage);
+        setError(errorMessage);
+        return false;
+      }
+    } catch (err: any) {
+      const errorMessage = err && err.message ? err.message : '上传失败';
+      failUpload(uploadId, errorMessage);
+      setError(errorMessage);
+      return false;
     }
-  }, [uploadFile, fetchFiles, showSuccess]);
+  }, [uploadFile, fetchFiles, showSuccess, createUpload, updateProgress, completeUpload, failUpload, setError]);
+  
+  // 注意：我们已经在handleUploadWrapper中实现了上传完成后刷新文件列表的功能
 
   const handleDownload = useCallback(async (file: FileInfo) => {
     const success = await downloadFile(file);
@@ -151,7 +188,12 @@ const FilesPage: React.FC = () => {
 
       <FileUploadButton
         onUpload={handleUploadWrapper}
-        uploading={loading}
+      />
+
+      {/* 上传进度列表组件 */}
+      <UploadProgressList
+        uploads={uploads}
+        onRemove={removeUpload}
       />
 
       <ConfirmationDialog

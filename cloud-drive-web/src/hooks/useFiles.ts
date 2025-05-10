@@ -55,32 +55,34 @@ export function useFiles() {
 
   /**
    * 异步上传文件的函数。
-   * 调用 API 上传文件，上传成功后重新获取文件列表。
+   * 调用 API 上传文件，上传成功后不自动刷新文件列表，由调用者决定何时刷新。
    * @param file - 要上传的文件对象。
+   * @param onProgress - 上传进度回调函数
    * @param parentId - 父目录ID（可选）
-   * @returns 上传成功返回 true，失败返回 false。
+   * @returns 上传成功返回响应对象，失败抛出错误。
    */
   const uploadFile = useCallback(
-    async (file: File, parentId?: number) => {
+    async (file: File, onProgress?: (progress: number) => void, parentId?: number) => {
       try {
-        setLoading(true);
-        const response = await uploadFileApi(file, parentId);
+        // 不设置全局loading状态，避免影响文件列表刷新
+        // 上传进度已由上传进度组件显示
+        const response = await uploadFileApi(file, onProgress, parentId);
         console.log(response);
-        const success = handleApiResponse(response, setError);
-        if (success) {
-          await fetchFiles(parentId);
+        
+        if (response.code !== 200) {
+          setError(response.message || '上传失败');
         }
-        return success;
+        
+        return response;
       } catch (err: any) {
         console.error('Upload error:', err);
         // 如果是业务错误，显示后端返回的消息，否则显示网络错误提示
-        setError(err instanceof Error ? err.message : '上传失败：网络连接错误或服务器无响应');
-        return false;
-      } finally {
-        setLoading(false);
+        const errorMessage = err instanceof Error ? err.message : '上传失败：网络连接错误或服务器无响应';
+        setError(errorMessage);
+        throw err; // 将错误往上抛出，让调用者处理
       }
     },
-    [fetchFiles]
+    [setError]
   );
 
   /**

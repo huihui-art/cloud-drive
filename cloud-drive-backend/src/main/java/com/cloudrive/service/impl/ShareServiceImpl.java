@@ -224,7 +224,7 @@ public class ShareServiceImpl implements ShareService {
     }
 
     @Override
-    public byte[] downloadSharedFile(String shareCode, String token) throws IOException {
+    public byte[] downloadSharedFile(String shareCode, String token) {
         // 验证token
         ExceptionUtil.throwIf(
             !validateShareToken(shareCode, token),
