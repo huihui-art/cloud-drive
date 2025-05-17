@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   InsertDriveFile as DefaultFileIcon,
   Image as ImageIcon,

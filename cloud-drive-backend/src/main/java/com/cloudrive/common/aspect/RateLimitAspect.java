@@ -181,8 +181,7 @@ public class RateLimitAspect {
         String message = "请求过于频繁，请稍后再试。[维度: " + dimension + "]";
         try {
             // 查找接受String参数的构造函数
-            Exception exception = rateLimit.exception().getConstructor(String.class).newInstance(message);
-            throw exception; 
+            throw rateLimit.exception().getConstructor(String.class).newInstance(message);
         } catch (ReflectiveOperationException e) {
             // 回退到默认异常
             throw new RateLimitExceededException(message);
@@ -217,7 +216,6 @@ public class RateLimitAspect {
                 keyBuilder.append(":global");
                 break;
         }
-        String key = keyBuilder.toString();
-        return key;
+        return keyBuilder.toString();
     }
 }

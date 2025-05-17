@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import FilesPage from './pages/FilesPage';
 import SharedFilesPage from './pages/SharedFilesPage';
 import ShareAccessPage from './pages/ShareAccessPage';
@@ -18,7 +19,7 @@ const AppContent = () => {
   useEffect(() => {
     // 检查是否有 token
     const token = localStorage.getItem('token');
-    if (!token && window.location.pathname !== '/login' && !window.location.pathname.startsWith('/share/')) {
+    if (!token && window.location.pathname !== '/login' && window.location.pathname !== '/register' && !window.location.pathname.startsWith('/share/')) {
       navigate('/login', { replace: true });
     }
   }, [navigate]);
@@ -26,6 +27,7 @@ const AppContent = () => {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route path="/share/:shareCode" element={<ShareAccessPage />} />
       <Route
         path="/files"

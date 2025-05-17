@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Box,
   Container,
@@ -10,6 +10,7 @@ import {
   Alert,
   CircularProgress,
   Avatar,
+  Divider,
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 
@@ -60,7 +61,7 @@ const LoginPage: React.FC = () => {
         py: 8
       }}
     >
-      <Container component="main" maxWidth="xs">
+      <Container component="main" maxWidth="sm">
         <Paper 
           elevation={3} 
           sx={{ 
@@ -154,8 +155,24 @@ const LoginPage: React.FC = () => {
             </Button>
           </Box>
 
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" align="center">
+          <Box sx={{ mt: 2, width: '100%' }}>
+            <Divider sx={{ my: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                或者
+              </Typography>
+            </Divider>
+            
+            <Button
+              component={Link}
+              to="/register"
+              fullWidth
+              variant="outlined"
+              sx={{ mt: 1, mb: 2 }}
+            >
+              注册新账号
+            </Button>
+            
+            <Typography variant="body2" color="text.secondary" align="center" sx={{ mt: 2 }}>
               测试账号: testuser / 123456
             </Typography>
           </Box>

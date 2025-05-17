@@ -1,6 +1,7 @@
 package com.cloudrive.controller;
 
 import com.cloudrive.common.result.Result;
+import com.cloudrive.model.dto.EmailSendDTO;
 import com.cloudrive.model.dto.LoginDTO;
 import com.cloudrive.model.dto.RegisterDTO;
 import com.cloudrive.service.UserService;
@@ -20,6 +21,15 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    /**
+     * 发送验证码
+     */
+    @PostMapping("/verification-code")
+    public Result<Void> sendVerificationCode(@RequestBody EmailSendDTO emailSendDTO) {
+        userService.sendVerificationCode(emailSendDTO.getEmail());
+        return Result.success();
     }
 
     /**

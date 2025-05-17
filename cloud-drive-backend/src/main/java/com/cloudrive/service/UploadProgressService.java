@@ -18,15 +18,14 @@ public class UploadProgressService {
 
     /**
      * 创建一个新的上传任务
-     * @param taskId 任务ID
-     * @param filename 文件名
+     *
+     * @param taskId    任务ID
+     * @param filename  文件名
      * @param totalSize 文件总大小
-     * @return 任务ID
      */
-    public String createUploadTask(String taskId, String filename, long totalSize) {
+    public void createUploadTask(String taskId, String filename, long totalSize) {
         UploadTask task = new UploadTask(taskId, filename, totalSize);
         uploadTasks.put(taskId, task);
-        return taskId;
     }
 
     /**

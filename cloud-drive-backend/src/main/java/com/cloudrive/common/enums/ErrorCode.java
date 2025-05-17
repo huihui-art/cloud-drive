@@ -20,6 +20,11 @@ public enum ErrorCode {
     INVALID_PASSWORD(401, "密码错误"),
     USER_NOT_LOGGED_IN(401, "用户未登录"),
     MISSING_PASSWORD(401, "请提供访问密码"),
+
+    // 邮件相关错误
+    EMAIL_ALREADY_EXIST(41004, "邮箱已被注册"),
+    VERIFICATION_CODE_ERROR(41005, "验证码错误或已过期"),
+    EMAIL_SEND_ERROR(41006, "邮件发送失败"),
     
     // 权限相关错误 (403)
     NO_PERMISSION(403, "无权访问此文件"),

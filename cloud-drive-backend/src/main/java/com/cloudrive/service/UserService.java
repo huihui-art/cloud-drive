@@ -5,6 +5,11 @@ import com.cloudrive.model.dto.RegisterDTO;
 
 public interface UserService {
     /**
+     * 发送验证码
+     */
+    void sendVerificationCode(String email);
+
+    /**
      * 用户注册
      */
     void register(RegisterDTO registerDTO);

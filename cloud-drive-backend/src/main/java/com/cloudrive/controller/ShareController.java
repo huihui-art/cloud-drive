@@ -138,7 +138,7 @@ public class ShareController {
      */
     @GetMapping("/{shareCode}/content")
     public ResponseEntity<byte[]> downloadSharedFile(
-            @PathVariable String shareCode) throws IOException {
+            @PathVariable String shareCode) {
         // 从Cookie中获取令牌
         HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.getRequestAttributes())
                 .getRequest();
@@ -174,8 +174,7 @@ public class ShareController {
         String cookieName = ShareConstants.Token.SHARE_TOKEN_COOKIE_PREFIX + shareCode;
         for (Cookie cookie : cookies) {
             if (cookieName.equals(cookie.getName())) {
-                String token = cookie.getValue();
-                return token;
+                return cookie.getValue();
             }
         }
         return null;
