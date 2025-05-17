@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Entity
-@Table(name = "file_info")
+@Table(name = "t_file_info")
 public class FileInfo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

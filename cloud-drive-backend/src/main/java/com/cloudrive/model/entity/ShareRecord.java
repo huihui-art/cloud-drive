@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 @Data
 @Entity
-@Table(name = "share_record")
+@Table(name = "t_share_record")
 public class ShareRecord {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

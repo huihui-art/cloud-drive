@@ -26,14 +26,10 @@ public interface FileInfoRepository extends JpaRepository<FileInfo, Long> {
      */
     @Query("SELECT COUNT(f) FROM FileInfo f WHERE f.path = :path AND f.isDeleted = false")
     long countByPathAndIsDeletedFalse(@Param("path") String path);
-    /**
-     * 判断指定目录下是否存在同名文件
-     */
-    boolean existsByParentIdAndFilenameAndIsDeletedFalse(Long parentId, String filename);
 
     /**
-     * 根据文件名模糊搜索文件
+     * 根据文件名模糊搜索文件（不区分大小写）
      */
-    @Query("SELECT f FROM FileInfo f WHERE f.user.id = :userId AND f.filename LIKE %:keyword% AND f.isDeleted = false")
+    @Query("SELECT f FROM FileInfo f WHERE f.user.id = :userId AND LOWER(f.filename) LIKE LOWER(CONCAT('%', :keyword, '%')) AND f.isDeleted = false")
     List<FileInfo> searchByFilename(@Param("userId") Long userId, @Param("keyword") String keyword);
 } 

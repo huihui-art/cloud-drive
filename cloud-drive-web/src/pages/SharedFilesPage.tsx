@@ -140,7 +140,8 @@ const SharedFilesPage: React.FC = () => {
   };
 
   const handleCopy = (file: SharedFile) => {
-    const base = `${window.location.origin}/share/${file.shareCode}`;
+    const shareCode = encodeURIComponent(file.shareCode);
+    const base = `${window.location.origin}/share/${shareCode}`;
     const pwdPart = file.hasPassword && file.password ? ` 密码: ${file.password}` : '';
     const text = `链接: ${base}${pwdPart}`;
     navigator.clipboard.writeText(text)
@@ -154,33 +155,33 @@ const SharedFilesPage: React.FC = () => {
   };
 
   return (
-    <Box 
-      sx={{ 
-        position: "relative", 
+    <Box
+      sx={{
+        position: "relative",
         minHeight: "100%",
         p: { xs: 2, sm: 3 },
         bgcolor: 'background.default',
         borderRadius: 2
       }}
     >
-      <Box 
-        sx={{ 
-          display: 'flex', 
+      <Box
+        sx={{
+          display: 'flex',
           alignItems: 'center',
           mb: 2
         }}
       >
-        <ShareIcon 
-          sx={{ 
-            color: 'primary.main', 
-            mr: 1, 
-            fontSize: 32 
-          }} 
+        <ShareIcon
+          sx={{
+            color: 'primary.main',
+            mr: 1,
+            fontSize: 32
+          }}
         />
-        <Typography 
-          variant="h4" 
-          component="h1" 
-          sx={{ 
+        <Typography
+          variant="h4"
+          component="h1"
+          sx={{
             fontWeight: 600,
             color: 'primary.dark'
           }}
@@ -188,7 +189,7 @@ const SharedFilesPage: React.FC = () => {
           我的分享
         </Typography>
       </Box>
-      
+
       <Divider sx={{ mb: 3, bgcolor: 'primary.light' }} />
 
       <NotificationAlert
@@ -198,8 +199,8 @@ const SharedFilesPage: React.FC = () => {
       />
 
       <Paper
-        sx={{ 
-          p: 2, 
+        sx={{
+          p: 2,
           mt: 3,
           boxShadow: '0 4px 20px rgba(0, 0, 0, 0.05)',
           borderRadius: 3
@@ -238,29 +239,50 @@ const SharedFilesPage: React.FC = () => {
                       <TableCell>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, overflow: 'hidden' }}>
                           {getFileIcon(file.filename)}
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              maxWidth: { xs: '100px', sm: '150px', md: '200px' },
-                            }}
-                          >
-                            {file.filename}
-                          </Typography>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                maxWidth: { xs: '100px', sm: '150px', md: '200px' },
+                                color: file.isExpired ? 'text.disabled' : 'text.primary'
+                              }}
+                            >
+                              {file.filename}
+                            </Typography>
+                            {file.isExpired && (
+                              <Chip
+                                label="已过期"
+                                color="error"
+                                size="small"
+                                sx={{
+                                  height: '20px',
+                                  fontSize: '0.75rem'
+                                }}
+                              />
+                            )}
+                          </Box>
                         </Box>
                       </TableCell>
-                      <TableCell align="right">{file.visitCount}</TableCell>
-                      <TableCell align="right">{formatDate(file.createTime)}</TableCell>
-                      <TableCell align="right">{formatDate(file.expireTime)}</TableCell>
+                      <TableCell align="right" sx={{ color: file.isExpired ? 'text.disabled' : 'text.primary' }}>
+                        {file.visitCount}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: file.isExpired ? 'text.disabled' : 'text.primary' }}>
+                        {formatDate(file.createTime)}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: file.isExpired ? 'text.disabled' : 'text.primary' }}>
+                        {formatDate(file.expireTime)}
+                      </TableCell>
                       <TableCell align="center">
                         <Chip
                           label={file.hasPassword ? "有密码" : "无密码"}
-                          color={file.hasPassword ? "primary" : "default"}
+                          color={file.isExpired ? "default" : (file.hasPassword ? "primary" : "default")}
                           size="small"
                           sx={{
-                            fontWeight: 500
+                            fontWeight: 500,
+                            opacity: file.isExpired ? 0.6 : 1
                           }}
                         />
                       </TableCell>
@@ -276,8 +298,11 @@ const SharedFilesPage: React.FC = () => {
                           </IconButton>
                           <IconButton
                             onClick={() => handleConfirmOpen(file)}
-                            disabled={file.isExpired}
                             color="error"
+                            title={file.isExpired ? "删除过期分享" : "取消分享"}
+                            sx={{
+                              opacity: file.isExpired ? 0.7 : 1
+                            }}
                           >
                             <DeleteIcon />
                           </IconButton>
@@ -304,8 +329,12 @@ const SharedFilesPage: React.FC = () => {
 
       <ConfirmationDialog
         open={confirmOpen}
-        title="确认取消分享"
-        contentText={`确定要取消分享文件 "${selectedShare?.filename}" 吗？此操作不可撤销。`}
+        title={selectedShare?.isExpired ? "确认删除过期分享" : "确认取消分享"}
+        contentText={
+          selectedShare?.isExpired
+            ? `确定要删除过期分享文件 "${selectedShare?.filename}" 吗？此操作不可撤销。`
+            : `确定要取消分享文件 "${selectedShare?.filename}" 吗？此操作不可撤销。`
+        }
         onClose={handleConfirmClose}
         onConfirm={handleConfirmCancel}
       />

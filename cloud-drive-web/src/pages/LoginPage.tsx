@@ -156,7 +156,7 @@ const LoginPage: React.FC = () => {
 
           <Box sx={{ mt: 2 }}>
             <Typography variant="body2" color="text.secondary" align="center">
-              测试账号: testuser2 / 123456
+              测试账号: testuser / 123456
             </Typography>
           </Box>
         </Paper>

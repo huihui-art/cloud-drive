@@ -14,8 +14,6 @@ import {
   Typography,
   FormControlLabel,
   Switch,
-  IconButton,
-  Tooltip,
 } from '@mui/material';
 import { generateRandomPassword, isValidPassword } from '../utils/formatters';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';

@@ -145,9 +145,8 @@ public class FileController {
             // 异步执行上传，避免阻塞请求
             Thread uploadThread = new Thread(() -> {
                 try {
-                    // 传递临时文件路径和当前用户ID给服务方法
                     fileService.uploadFileWithProgressFromPath(tempFile.getAbsolutePath(), file.getOriginalFilename(), file.getSize(), parentId, taskId, currentUserId);
-                } // 异常已在 uploadFileWithProgressFromPath 方法中处理
+                }
                 finally {
                     // 上传完成后删除临时文件
                     if (tempFile.exists()) {
