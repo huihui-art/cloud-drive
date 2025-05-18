@@ -30,6 +30,8 @@ public class CommonConstants {
      */
     public static class Time {
         public static final long ONE_MINUTE = 60 * 1000;
+        public static final long THREE_MINUTES = 3 * ONE_MINUTE;
+        public static final long FIVE_MINUTES = 5 * ONE_MINUTE;
         public static final long ONE_HOUR = 60 * ONE_MINUTE;
         public static final long ONE_DAY = 24 * ONE_HOUR;
         public static final long ONE_WEEK = 7 * ONE_DAY;

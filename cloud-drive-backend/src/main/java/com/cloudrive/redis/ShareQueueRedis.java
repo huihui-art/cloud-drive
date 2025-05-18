@@ -9,6 +9,9 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * 分享延迟队列 Redis 操作类
+ */
 @Component
 public class ShareQueueRedis {
     

@@ -1,20 +1,24 @@
 package com.cloudrive.service;
 
+import com.cloudrive.redis.UploadProgressRedis;
 import lombok.Data;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.io.Serial;
+import java.io.Serializable;
 
 /**
  * 上传进度跟踪服务
- * 使用内存缓存存储上传进度，前端通过轮询获取进度
+ * 使用 Redis 缓存存储上传进度，支持分布式部署
  */
 @Service
 public class UploadProgressService {
     
-    // 存储上传任务的进度信息
-    private final Map<String, UploadTask> uploadTasks = new ConcurrentHashMap<>();
+    private final UploadProgressRedis uploadProgressRedis;
+    
+    public UploadProgressService(UploadProgressRedis uploadProgressRedis) {
+        this.uploadProgressRedis = uploadProgressRedis;
+    }
 
     /**
      * 创建一个新的上传任务
@@ -25,7 +29,7 @@ public class UploadProgressService {
      */
     public void createUploadTask(String taskId, String filename, long totalSize) {
         UploadTask task = new UploadTask(taskId, filename, totalSize);
-        uploadTasks.put(taskId, task);
+        uploadProgressRedis.createTask(task);
     }
 
     /**
@@ -35,7 +39,7 @@ public class UploadProgressService {
      * @param totalBytes 总字节数
      */
     public void updateProgress(String taskId, long bytesTransferred, long totalBytes) {
-        UploadTask task = uploadTasks.get(taskId);
+        UploadTask task = uploadProgressRedis.getTask(taskId);
         if (task != null) {
             task.setBytesTransferred(bytesTransferred);
             task.setTotalSize(totalBytes);
@@ -45,6 +49,8 @@ public class UploadProgressService {
                 double percentage = (double) bytesTransferred / totalBytes * 100;
                 task.setProgress(Math.min(100, percentage));
             }
+            
+            uploadProgressRedis.updateTask(task);
         }
     }
     
@@ -54,7 +60,7 @@ public class UploadProgressService {
      * @param additionalBytes 本次传输的字节数
      */
     public void updateBytesTransferred(String taskId, long additionalBytes) {
-        UploadTask task = uploadTasks.get(taskId);
+        UploadTask task = uploadProgressRedis.getTask(taskId);
         if (task != null) {
             // 累加已传输字节数
             long newBytesTransferred = task.getBytesTransferred() + additionalBytes;
@@ -65,6 +71,8 @@ public class UploadProgressService {
                 double percentage = (double) newBytesTransferred / task.getTotalSize() * 100;
                 task.setProgress(Math.min(100, percentage));
             }
+            
+            uploadProgressRedis.updateTask(task);
         }
     }
 
@@ -75,24 +83,15 @@ public class UploadProgressService {
      * @param message 消息
      */
     public void completeUploadTask(String taskId, boolean success, String message) {
-        UploadTask task = uploadTasks.get(taskId);
+        UploadTask task = uploadProgressRedis.getTask(taskId);
         if (task != null) {
             task.setCompleted(true);
             task.setSuccess(success);
             task.setMessage(message);
             task.setProgress(100);
             
-            // 使用守护线程在5分钟后移除任务，避免在新线程中访问Sa-Token上下文
-            Thread cleanupThread = new Thread(() -> {
-                try {
-                    Thread.sleep(5 * 60 * 1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-                uploadTasks.remove(taskId);
-            });
-            cleanupThread.setDaemon(true);
-            cleanupThread.start();
+            // 使用Redis的TTL机制自动过期，无需使用线程清理
+            uploadProgressRedis.completeTask(task);
         }
     }
 
@@ -102,14 +101,17 @@ public class UploadProgressService {
      * @return 上传任务
      */
     public UploadTask getUploadTask(String taskId) {
-        return uploadTasks.get(taskId);
+        return uploadProgressRedis.getTask(taskId);
     }
 
     /**
      * 上传任务
      */
     @Data
-    public static class UploadTask {
+    public static class UploadTask implements Serializable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        
         private final String id;
         private final String filename;
         private long totalSize;
@@ -119,5 +121,17 @@ public class UploadProgressService {
         private boolean success;
         private String message;
         private final long createdAt;
+        
+        public UploadTask(String id, String filename, long totalSize) {
+            this.id = id;
+            this.filename = filename;
+            this.totalSize = totalSize;
+            this.bytesTransferred = 0;
+            this.progress = 0;
+            this.completed = false;
+            this.success = false;
+            this.message = "";
+            this.createdAt = System.currentTimeMillis();
+        }
     }
 }

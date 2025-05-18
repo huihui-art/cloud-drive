@@ -1,5 +1,7 @@
 package com.cloudrive.controller;
 
+import com.cloudrive.common.annotation.RateLimit;
+import com.cloudrive.common.annotation.RateLimit.Dimension;
 import com.cloudrive.common.result.Result;
 import com.cloudrive.common.util.UserContext;
 import com.cloudrive.model.dto.FileRenameDTO;
@@ -42,6 +44,7 @@ public class FileController {
      * 上传文件
      */
     @PostMapping
+    @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 3.0, timeout = 1000)
     public Result<String> uploadFile(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "parentId", required = false) Long parentId) {
@@ -53,6 +56,7 @@ public class FileController {
      * 获取文件列表
      */
     @GetMapping
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 10.0, timeout = 500)
     public Result<List<FileListVO>> listFiles(@RequestParam(value = "parentId", required = false) Long parentId) {
         List<FileListVO> fileListVOs = fileService.listFiles(parentId);
         return Result.success(fileListVOs);
@@ -62,6 +66,7 @@ public class FileController {
      * 搜索文件
      */
     @GetMapping("/search")
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 5.0, timeout = 1000)
     public Result<List<FileListVO>> searchFiles(@RequestParam String keyword) {
         List<FileListVO> files = fileService.searchFiles(keyword);
         return Result.success(files);
@@ -71,6 +76,7 @@ public class FileController {
      * 下载文件
      */
     @GetMapping("/{fileId}/content")
+    @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 2.0, timeout = 1000)
     public ResponseEntity<byte[]> downloadFile(@PathVariable Long fileId) {
         byte[] content = fileService.downloadFile(fileId);
         // 设置响应头
@@ -90,6 +96,7 @@ public class FileController {
      * 重命名文件
      */
     @PatchMapping("/{fileId}/name")
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 5.0, timeout = 500)
     public Result<Void> renameFile(@PathVariable Long fileId, @Valid @RequestBody FileRenameDTO dto) {
         fileService.renameFile(fileId, dto.getNewFilename());
         return Result.success();
@@ -99,6 +106,7 @@ public class FileController {
      * 删除文件
      */
     @DeleteMapping("/{fileId}")
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 5.0, timeout = 500)
     public Result<Void> deleteFile(@PathVariable Long fileId) {
         fileService.deleteFile(fileId);
         return Result.success();
@@ -111,6 +119,7 @@ public class FileController {
      * @return 上传任务ID
      */
     @PostMapping("/progress")
+    @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 2.0, timeout = 1000)
     public Result<String> uploadWithProgress(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "parentId", required = false) Long parentId) {

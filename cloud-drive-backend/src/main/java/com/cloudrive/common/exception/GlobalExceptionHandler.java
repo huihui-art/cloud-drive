@@ -112,22 +112,20 @@ public class GlobalExceptionHandler {
      */
     private HttpStatus mapErrorCodeToHttpStatus(int errorCode) {
         // 基于错误码的范围或特定值进行映射
-        if (errorCode == 401) {
-            return HttpStatus.UNAUTHORIZED; // 未授权，如密码错误
-        } else if (errorCode == 403) {
-            return HttpStatus.FORBIDDEN; // 权限不足
-        } else if (errorCode == 404) {
-            return HttpStatus.NOT_FOUND; // 资源未找到
-        } else if (errorCode == 400) {
-            return HttpStatus.BAD_REQUEST; // 请求参数错误
-        } else if (errorCode == 413) {
-            return HttpStatus.PAYLOAD_TOO_LARGE; // 请求实体过大
-        } else if (errorCode == 429) {
-            return HttpStatus.TOO_MANY_REQUESTS; // 请求频率过高
-        } else if (errorCode >= 400 && errorCode < 500) {
-            return HttpStatus.BAD_REQUEST; // 其他客户端错误
-        } else {
-            return HttpStatus.INTERNAL_SERVER_ERROR; // 服务器内部错误
-        }
+        return switch (errorCode) {
+            case 401 -> HttpStatus.UNAUTHORIZED; // 未授权，如密码错误
+            case 403 -> HttpStatus.FORBIDDEN; // 权限不足
+            case 404 -> HttpStatus.NOT_FOUND; // 资源未找到
+            case 400 -> HttpStatus.BAD_REQUEST; // 请求参数错误
+            case 413 -> HttpStatus.PAYLOAD_TOO_LARGE; // 请求实体过大
+            case 429 -> HttpStatus.TOO_MANY_REQUESTS; // 请求频率过高
+            default -> {
+                if (errorCode >= 400 && errorCode < 500) {
+                    yield HttpStatus.BAD_REQUEST; // 其他客户端错误
+                } else {
+                    yield HttpStatus.INTERNAL_SERVER_ERROR; // 服务器内部错误
+                }
+            }
+        };
     }
 } 

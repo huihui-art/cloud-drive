@@ -37,7 +37,7 @@ import java.util.Set;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RateLimitAspect {
     private static final Logger log = LoggerFactory.getLogger(RateLimitAspect.class);
-    
+
     private final RedissonClient redissonClient;
 
     public RateLimitAspect(RedissonClient redissonClient) {
@@ -70,14 +70,14 @@ public class RateLimitAspect {
         } catch (Exception e) {
             log.warn("获取登录状态或用户ID时出错. 方法: {}. 错误: {}", method.getName(), e.getMessage());
         }
-        // 获取客户端IP 
+        // 获取客户端IP
         try {
-             clientIp = HttpUtil.getClientIp(request);
-             if (!StringUtils.hasText(clientIp) || "unknown".equalsIgnoreCase(clientIp)) {
-                 clientIp = "unknown_ip";
-             }
+            clientIp = HttpUtil.getClientIp(request);
+            if (!StringUtils.hasText(clientIp) || "unknown".equalsIgnoreCase(clientIp)) {
+                clientIp = "unknown_ip";
+            }
         } catch (Exception e) {
-             clientIp = "unknown_ip"; 
+            clientIp = "unknown_ip";
         }
 
         // --- 确定实际生效维度 ---
@@ -113,11 +113,10 @@ public class RateLimitAspect {
                 RRateLimiter rateLimiter = redissonClient.getRateLimiter(rateLimitKey);
                 // 设置速率
                 rateLimiter.trySetRate(
-                    RateType.OVERALL,
-                    rateLong,
-                    1L,
-                    RateIntervalUnit.SECONDS
-                );
+                        RateType.OVERALL,
+                        rateLong,
+                        1L,
+                        RateIntervalUnit.SECONDS);
                 // 尝试获取许可
                 log.debug("尝试为 Key '{}' 获取许可. 超时: {} {}", rateLimitKey, rateLimit.timeout(), rateLimit.timeUnit());
                 acquired = rateLimiter.tryAcquire(1, rateLimit.timeout(), rateLimit.timeUnit());
@@ -125,34 +124,34 @@ public class RateLimitAspect {
             } catch (RedisException e) {
                 // 专门处理Redis相关异常
                 log.error("执行限流检查时发生 Redis 错误 (Key: {}). 默认阻止请求.", rateLimitKey, e);
-                throw new RuntimeException("限流服务异常，请稍后重试。", e); 
+                throw new RuntimeException("限流服务异常，请稍后重试。", e);
             } catch (IllegalArgumentException e) {
                 // 处理参数验证错误
                 log.error("限流配置错误 (Key: {}): {}", rateLimitKey, e.getMessage());
-                throw e; // 保留原始异常，允许上层处理 
+                throw e; // 保留原始异常，允许上层处理
             } catch (Exception e) {
                 // 处理所有其他错误
                 log.error("执行限流检查时发生未知错误 (Key: {}). 默认阻止请求.", rateLimitKey, e);
-                throw new RuntimeException("限流服务发生未知错误，请稍后重试。", e); 
+                throw new RuntimeException("限流服务发生未知错误，请稍后重试。", e);
             }
 
             // 如果获取失败，处理限流超出情况
             if (!acquired) {
                 return handleRateLimitExceeded(joinPoint, method, rateLimit, dimension);
             } else {
-                 log.debug("成功获取 Key '{}' 的许可", rateLimitKey);
+                log.debug("成功获取 Key '{}' 的许可", rateLimitKey);
             }
-        } 
+        }
 
         // 所有维度检查通过
         return joinPoint.proceed();
     }
 
-
-     /**
+    /**
      * 处理限流超出情况
      */
-    private Object handleRateLimitExceeded(ProceedingJoinPoint joinPoint, Method method, RateLimit rateLimit, RateLimit.Dimension dimension) throws Throwable {
+    private Object handleRateLimitExceeded(ProceedingJoinPoint joinPoint, Method method, RateLimit rateLimit,
+            RateLimit.Dimension dimension) throws Throwable {
         log.warn("触发限流: 维度={}, 方法={}", dimension, method.getName()); // 记录更友好的日志
 
         // 如果有降级方法，则调用
@@ -160,21 +159,23 @@ public class RateLimitAspect {
         if (StringUtils.hasText(fallbackMethodName)) {
             try {
                 // 查找与原方法参数类型完全匹配的降级方法
-                Method fallbackMethod = joinPoint.getTarget().getClass().getMethod(fallbackMethodName, method.getParameterTypes());
-                 // 检查返回类型是否兼容 (可选但推荐)
-                if (!method.getReturnType().isAssignableFrom(fallbackMethod.getReturnType()) && !fallbackMethod.getReturnType().equals(void.class)) {
-                     log.error("降级方法 {} 的返回类型 {} 与原方法 {} 的返回类型 {} 不兼容。",
+                Method fallbackMethod = joinPoint.getTarget().getClass().getMethod(fallbackMethodName,
+                        method.getParameterTypes());
+                // 检查返回类型是否兼容 (可选但推荐)
+                if (!method.getReturnType().isAssignableFrom(fallbackMethod.getReturnType())
+                        && !fallbackMethod.getReturnType().equals(void.class)) {
+                    log.error("降级方法 {} 的返回类型 {} 与原方法 {} 的返回类型 {} 不兼容。",
                             fallbackMethodName, fallbackMethod.getReturnType().getName(),
                             method.getName(), method.getReturnType().getName());
-                     // 根据策略决定是抛异常还是继续尝试调用（可能在运行时失败）
-                     // 此处选择抛出配置错误
-                     throw new IllegalStateException("降级方法返回类型不兼容");
+                    // 根据策略决定是抛异常还是继续尝试调用（可能在运行时失败）
+                    // 此处选择抛出配置错误
+                    throw new IllegalStateException("降级方法返回类型不兼容");
                 }
                 return fallbackMethod.invoke(joinPoint.getTarget(), joinPoint.getArgs());
             } catch (ReflectiveOperationException e) {
-                 log.error("降级方法调用失败: 方法={}, 错误={}", fallbackMethodName, e.getMessage());
-                 throw new IllegalStateException("降级方法调用失败，未找到对应的方法或方法访问异常", e);
-            } 
+                log.error("降级方法调用失败: 方法={}, 错误={}", fallbackMethodName, e.getMessage());
+                throw new IllegalStateException("降级方法调用失败，未找到对应的方法或方法访问异常", e);
+            }
         }
 
         // 没有降级方法，或降级方法调用失败（已在上面抛异常），则抛出限流异常
@@ -185,37 +186,30 @@ public class RateLimitAspect {
         } catch (ReflectiveOperationException e) {
             // 回退到默认异常
             throw new RateLimitExceededException(message);
-        } 
+        }
     }
 
     /**
      * 生成限流 key
+     * 
      * @param dimension 限流维度
-     * @param method 被限流的方法
-     * @param userId 用户ID，可能为 null
-     * @param clientIp 客户端IP，可能为 "unknown_ip"
+     * @param method    被限流的方法
+     * @param userId    用户ID，可能为 null
+     * @param clientIp  客户端IP，可能为 "unknown_ip"
      * @return 限流键
      */
     private String generateKey(RateLimit.Dimension dimension, Method method, String userId, String clientIp) {
         StringBuilder keyBuilder = new StringBuilder(CommonConstants.RateLimit.KEY_PREFIX);
         keyBuilder.append(method.getDeclaringClass().getName())
-                  .append(":")
-                  .append(method.getName());
-
-        switch (dimension) {
-            case USER:
-                // 如果 userId 为 null (例如未登录或获取失败), 使用 "anonymous"
-                keyBuilder.append(":user:").append(userId != null ? userId : CommonConstants.RateLimit.ANONYMOUS_USER);
-                break;
-            case IP:
-                 // 如果 clientIp 获取失败，会是 "unknown_ip"
-                keyBuilder.append(":ip:").append(clientIp != null ? clientIp : CommonConstants.RateLimit.UNKNOWN_IP);
-                break;
-            case GLOBAL:
-            default:
-                keyBuilder.append(":global");
-                break;
-        }
+                .append(":")
+                .append(method.getName());
+        keyBuilder.append(
+                switch (dimension) {
+                    case USER -> ":user:" + (userId != null ? userId : CommonConstants.RateLimit.ANONYMOUS_USER);
+                    case IP -> ":ip:" + (clientIp != null ? clientIp : CommonConstants.RateLimit.UNKNOWN_IP);
+                    case GLOBAL -> ":global";
+                    default -> ":global";
+                });
         return keyBuilder.toString();
     }
 }

@@ -141,11 +141,11 @@ public class OssStorageServiceImpl implements StorageService {
                 logger.info("Progress event: type={}, bytes={}, taskId={}", eventType, bytes, taskId);
 
                 switch (eventType) {
-                    case REQUEST_CONTENT_LENGTH_EVENT:
+                    case REQUEST_CONTENT_LENGTH_EVENT -> {
                         // 更新总字节数
                         uploadProgressService.updateProgress(taskId, 0, fileSize);
-                        break;
-                    case REQUEST_BYTE_TRANSFER_EVENT:
+                    }
+                    case REQUEST_BYTE_TRANSFER_EVENT -> {
                         // 更新已传输字节数，bytes是本次传输的字节数，需要累加
                         totalBytesTransferred += bytes;
                         uploadProgressService.updateBytesTransferred(taskId, bytes);
@@ -159,17 +159,14 @@ public class OssStorageServiceImpl implements StorageService {
                         if (task != null) {
                             task.setProgress(percentage);
                         }
-                        break;
-                    case TRANSFER_COMPLETED_EVENT:
+                    }
+                    case TRANSFER_COMPLETED_EVENT -> 
                         // 标记任务完成
                         uploadProgressService.completeUploadTask(taskId, true, "上传完成");
-                        break;
-                    case TRANSFER_FAILED_EVENT:
+                    case TRANSFER_FAILED_EVENT -> 
                         // 标记任务失败
                         uploadProgressService.completeUploadTask(taskId, false, "上传失败");
-                        break;
-                    default:
-                        break;
+                    default -> { }
                 }
             }
         };

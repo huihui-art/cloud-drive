@@ -41,10 +41,9 @@ public class UserServiceImpl implements UserService {
             userRepository.findByEmail(email).isPresent(),
             ErrorCode.EMAIL_ALREADY_EXIST
         );
-        
-        Random random = new Random();
+
         // 生成6位数字验证码
-        String code = String.valueOf(100000 + random.nextInt(900000));
+        String code = String.valueOf(100000 + new Random().nextInt(900000));
 
         try {
             // 使用EmailUtils工具类发送验证码邮件

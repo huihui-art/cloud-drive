@@ -1,5 +1,7 @@
 package com.cloudrive.controller;
 
+import com.cloudrive.common.annotation.RateLimit;
+import com.cloudrive.common.annotation.RateLimit.Dimension;
 import com.cloudrive.common.result.Result;
 import com.cloudrive.mapper.UploadProgressMapper;
 import com.cloudrive.model.vo.UploadProgressVO;
@@ -33,6 +35,7 @@ public class UploadProgressController {
      * @return 上传进度信息
      */
     @GetMapping("/{taskId}")
+    @RateLimit(dimensions = { Dimension.USER, Dimension.IP }, permitsPerSecond = 10.0, timeout = 500)
     public Result<UploadProgressVO> getUploadProgress(@PathVariable String taskId) {
         UploadTask task = uploadProgressService.getUploadTask(taskId);
         if (task == null) {

@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import java.io.IOException;
 import java.util.List;
 
 /**
@@ -62,6 +61,7 @@ public class ShareController {
      * 获取当前用户的所有分享
      */
     @GetMapping
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 10.0, timeout = 500)
     public Result<List<ShareFileVO>> getSharedFiles() {
         List<ShareFileVO> sharedFiles = shareService.getSharedFiles();
         return Result.success(sharedFiles);
@@ -71,6 +71,7 @@ public class ShareController {
      * 验证分享密码并获取访问令牌
      */
     @PostMapping("/{shareCode}/verification")
+    @RateLimit(dimensions = { Dimension.IP }, permitsPerSecond = 3.0, timeout = 1000)
     public Result<ShareFileVO> verifyShare(@PathVariable String shareCode, @Valid @RequestBody ShareAccessDTO dto) {
         // 验证密码并获取分享信息
         ShareFileVO shareFile = shareService.accessShare(shareCode, dto.getPassword());
@@ -128,6 +129,7 @@ public class ShareController {
      * 取消分享
      */
     @DeleteMapping("/{shareCode}")
+    @RateLimit(dimensions = { Dimension.USER }, permitsPerSecond = 5.0, timeout = 500)
     public Result<Void> cancelShare(@PathVariable String shareCode) {
         shareService.cancelShare(shareCode);
         return Result.success();
@@ -137,6 +139,7 @@ public class ShareController {
      * 下载分享文件
      */
     @GetMapping("/{shareCode}/content")
+    @RateLimit(dimensions = { Dimension.IP }, permitsPerSecond = 2.0, timeout = 1000)
     public ResponseEntity<byte[]> downloadSharedFile(
             @PathVariable String shareCode) {
         // 从Cookie中获取令牌
