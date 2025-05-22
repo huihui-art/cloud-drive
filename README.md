@@ -1,56 +1,34 @@
-# Cloud Drive 云盘系统
+> **注意**：本项目的目的不是写一个功能非常完善的网盘/文件管理系统，主要目的是作为一个简单的入门学习项目。当然了，如果你有基于阿里云 OSS 分享文件的需求，可以使用本项目或者进行二次开发。
 
-Cloud Drive 是一个现代化的云存储系统，提供文件上传、下载、分享等功能，支持用户注册登录、文件管理、分享链接等特性。系统采用前后端分离架构，提供安全、可靠、高性能的文件存储服务。
+Cloud Drive 是一个极简的现代化云存储系统，基于阿里云 OSS，提供文件上传、下载、分享等功能。系统采用前后端分离架构，提供安全可靠的文件存储服务。
 
 ## 技术栈
 
-### 后端技术栈
-- **核心框架**：Spring Boot 3.2.3
-- **安全认证**：Sa-Token 1.42.0
-- **数据存储**：
-  - MySQL：关系型数据库
-  - Redis：缓存、分布式锁、限流
-  - 阿里云 OSS：对象存储服务
-- **其他技术**：
-  - Redisson：Redis 客户端，提供分布式锁等功能
-  - ShedLock：分布式任务调度锁
-  - MapStruct：对象映射工具
-  - Lombok：简化代码
-  - JPA：数据访问层
-  - Elasticsearch：搜索引擎（可选）
+Cloud Drive 采用主流的技术栈：
 
-### 前端技术栈
-- **核心框架**：React 19
-- **构建工具**：Vite 6
-- **UI 框架**：
-  - Material-UI (MUI) 7
-  - Flowbite React
-- **其他技术**：
-  - TypeScript
-  - React Router DOM 7
-  - FilePond：文件上传组件
-  - Emotion：CSS-in-JS 解决方案
+- **cloud-drive-backend（后端）**：Java 17 + Spring Boot 3.x + Sa-Token + MySQL+ 阿里云 OSS + Redis + MapStruct + JPA
+- **cloud-drive-web（前端）**：React + TypeScript + Vite + Material-UI + FilePond
 
 ## 功能特性
 
-- 用户管理
-  - 邮箱注册
-  - 验证码登录
-  - 用户认证
-- 文件管理
-  - 文件上传/下载
-  - 文件分享
-  - 文件预览
-  - 上传进度跟踪
-- 安全特性
-  - 接口限流
-  - 分布式锁
-  - 文件访问控制
-  - 分享链接加密
+目前，本项目已经实现的功能如下：
+
+- 用户登录、邮箱注册
+- 文件重命名、上传（支持秒传）、删除、分享（目前仅支持单文件分享，暂不考虑支持多文件和文件夹，减少复杂性，尤其是前端的复杂性）、上传进度跟踪
+- 使用 AOP + Redisson 优雅实现分布式限流注解
+- 基于 Spring Task 与 ShedLock 的分布式调度实践
+- 全局异常处理、异常类封装、参数校验
 
 ## 本地开发环境搭建
 
+通过 Git 克隆项目到本地：
+
+```bash
+git clone https://gitee.com/SnailClimb/cloud-drive.git
+```
+
 ### 环境要求
+
 - JDK 17+
 - Node.js 18+
 - MySQL 8.0+
@@ -59,44 +37,71 @@ Cloud Drive 是一个现代化的云存储系统，提供文件上传、下载�
 
 ### 后端启动步骤
 
-1. 配置数据库
+1. 创建数据库
+
    ```sql
    CREATE DATABASE cloud_drive CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
 
-2. 配置 Redis
-   - 确保 Redis 服务已启动
-   - 默认端口：6379
+2. 修改`application.yml`配置 Redis（必备）、MySQL（必备）、邮箱（可选，用户注册时需要）和阿里云 OSS （必备）
 
-3. 配置阿里云 OSS（可选）
-   - 在 `application.yml` 中配置 OSS 相关参数
-   - 如果不需要 OSS，可以禁用相关功能
+3. 启动后端服务
 
-4. 启动后端服务
-   ```bash
-   cd cloud-drive-backend
-   mvn spring-boot:run
-   ```
+```bash
+cd cloud-drive-backend
+mvn spring-boot:run
+```
+
+**注意**：
+
+1. 首次运行前请确保已正确配置 MySQL 和 Redis。
+2. 文件上传大小限制可在配置文件中调整。
+3. 请妥善保管阿里云 OSS 的访问密钥，实际项目中不建议直接明文保存在 `application.yml`中。
 
 ### 前端启动步骤
 
 1. 安装依赖
+
    ```bash
    cd cloud-drive-web
    npm install
    ```
 
-2. 启动开发服务器
+2. 本地启动
+
    ```bash
    npm run dev
    ```
 
 3. 构建生产版本
+
    ```bash
    npm run build
    ```
 
-## 项目结构
+## 效果展示
+
+**登录注册**：
+
+![](https://oss.javaguide.cn/xingqiu/pratical-project/cloud-drive/cloud-drive-front-login-register.png)
+
+**文件列表与文件上传**：
+
+![](https://oss.javaguide.cn/xingqiu/pratical-project/cloud-drive/cloud-drive-front-file-list-and-file-upload.png)
+
+**文件分享**：
+
+![](https://oss.javaguide.cn/xingqiu/pratical-project/cloud-drive/cloud-drive-front-file-share.png)
+
+**文件分享列表**：
+
+![](https://oss.javaguide.cn/xingqiu/pratical-project/cloud-drive/cloud-drive-front-file-share-list.png)
+
+**访问分享文件**：
+
+![](https://oss.javaguide.cn/xingqiu/pratical-project/cloud-drive/cloud-drive-front-visit-file-share.png)
+
+## 主要目录结构
 
 ```
 cloud-drive/
@@ -127,14 +132,6 @@ cloud-drive/
     └── vite.config.ts        # Vite 配置
 ```
 
-## 注意事项
-
-1. 首次运行前请确保已正确配置数据库和 Redis
-2. 生产环境部署时请修改相关安全配置
-3. 文件上传大小限制可在配置文件中调整
-4. 建议在生产环境中使用 HTTPS
-5. 请妥善保管阿里云 OSS 的访问密钥
-
-## 许可证
+## **许可证**
 
 [MIT License](LICENSE)

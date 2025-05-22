@@ -111,12 +111,8 @@ public class RateLimitAspect {
                     log.debug("方法 {} 配置了小于1的限流速率 {}，向上取整为 1/秒", method.getName(), rateLimit.permitsPerSecond());
                 }
                 RRateLimiter rateLimiter = redissonClient.getRateLimiter(rateLimitKey);
-                // 设置速率
-                rateLimiter.trySetRate(
-                        RateType.OVERALL,
-                        rateLong,
-                        1L,
-                        RateIntervalUnit.SECONDS);
+                // 强制更新限流器配置
+                rateLimiter.trySetRate(RateType.OVERALL, rateLong, 1L, RateIntervalUnit.SECONDS);
                 // 尝试获取许可
                 log.debug("尝试为 Key '{}' 获取许可. 超时: {} {}", rateLimitKey, rateLimit.timeout(), rateLimit.timeUnit());
                 acquired = rateLimiter.tryAcquire(1, rateLimit.timeout(), rateLimit.timeUnit());
@@ -150,8 +146,7 @@ public class RateLimitAspect {
     /**
      * 处理限流超出情况
      */
-    private Object handleRateLimitExceeded(ProceedingJoinPoint joinPoint, Method method, RateLimit rateLimit,
-            RateLimit.Dimension dimension) throws Throwable {
+    private Object handleRateLimitExceeded(ProceedingJoinPoint joinPoint, Method method, RateLimit rateLimit, RateLimit.Dimension dimension) throws Throwable {
         log.warn("触发限流: 维度={}, 方法={}", dimension, method.getName()); // 记录更友好的日志
 
         // 如果有降级方法，则调用
@@ -159,14 +154,10 @@ public class RateLimitAspect {
         if (StringUtils.hasText(fallbackMethodName)) {
             try {
                 // 查找与原方法参数类型完全匹配的降级方法
-                Method fallbackMethod = joinPoint.getTarget().getClass().getMethod(fallbackMethodName,
-                        method.getParameterTypes());
+                Method fallbackMethod = joinPoint.getTarget().getClass().getMethod(fallbackMethodName, method.getParameterTypes());
                 // 检查返回类型是否兼容 (可选但推荐)
-                if (!method.getReturnType().isAssignableFrom(fallbackMethod.getReturnType())
-                        && !fallbackMethod.getReturnType().equals(void.class)) {
-                    log.error("降级方法 {} 的返回类型 {} 与原方法 {} 的返回类型 {} 不兼容。",
-                            fallbackMethodName, fallbackMethod.getReturnType().getName(),
-                            method.getName(), method.getReturnType().getName());
+                if (!method.getReturnType().isAssignableFrom(fallbackMethod.getReturnType()) && !fallbackMethod.getReturnType().equals(void.class)) {
+                    log.error("降级方法 {} 的返回类型 {} 与原方法 {} 的返回类型 {} 不兼容。", fallbackMethodName, fallbackMethod.getReturnType().getName(), method.getName(), method.getReturnType().getName());
                     // 根据策略决定是抛异常还是继续尝试调用（可能在运行时失败）
                     // 此处选择抛出配置错误
                     throw new IllegalStateException("降级方法返回类型不兼容");
@@ -191,7 +182,7 @@ public class RateLimitAspect {
 
     /**
      * 生成限流 key
-     * 
+     *
      * @param dimension 限流维度
      * @param method    被限流的方法
      * @param userId    用户ID，可能为 null
@@ -200,16 +191,13 @@ public class RateLimitAspect {
      */
     private String generateKey(RateLimit.Dimension dimension, Method method, String userId, String clientIp) {
         StringBuilder keyBuilder = new StringBuilder(CommonConstants.RateLimit.KEY_PREFIX);
-        keyBuilder.append(method.getDeclaringClass().getName())
-                .append(":")
-                .append(method.getName());
-        keyBuilder.append(
-                switch (dimension) {
-                    case USER -> ":user:" + (userId != null ? userId : CommonConstants.RateLimit.ANONYMOUS_USER);
-                    case IP -> ":ip:" + (clientIp != null ? clientIp : CommonConstants.RateLimit.UNKNOWN_IP);
-                    case GLOBAL -> ":global";
-                    default -> ":global";
-                });
+        keyBuilder.append(method.getDeclaringClass().getName()).append(":").append(method.getName());
+        keyBuilder.append(switch (dimension) {
+            case USER -> ":user:" + (userId != null ? userId : CommonConstants.RateLimit.ANONYMOUS_USER);
+            case IP -> ":ip:" + (clientIp != null ? clientIp : CommonConstants.RateLimit.UNKNOWN_IP);
+            case GLOBAL -> ":global";
+            default -> ":global";
+        });
         return keyBuilder.toString();
     }
 }
