@@ -21,6 +21,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         // 用户相关
                         "/api/user/login", 
                         "/api/user/register",
+                        "/api/user/verification-code",
                         // 分享相关
                         "/api/shares/*",
                         "/api/shares/*/verification",
